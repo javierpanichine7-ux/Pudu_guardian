@@ -413,8 +413,8 @@ function updatePlayer(){
     if(keys['arrowleft']||keys['a']) dir=-1;
     if(keys['arrowright']||keys['d']) dir=1;
   }
-  const aire=!player.onGround, targ=dir*(aire?AIRE:moveMag())*PSPD*((player.attacking||player.casting)&&player.onGround?0.7:1);
-  player.vx += (targ-player.vx)*(aire?0.6:0.35);
+  const targ=dir*moveMag()*PSPD*((player.attacking||player.casting)&&player.onGround?0.7:1);   // en la arena del Trauco sin impulso extra en el aire
+  player.vx += (targ-player.vx)*(player.hurt>0?0.12:0.35);
   if(Math.abs(player.vx)<0.15) player.vx=0;
   player.x += player.vx;
   let moving = Math.abs(player.vx)>0.6;
@@ -448,7 +448,7 @@ function updatePlayer(){
 function playerFrame(){
   if(player.st==='dash'){ return frameOf(PI.run, Math.floor(player.animT/3)%6); }
   if(player.st==='heal'){ return frameOf(PI.idle, 0); }
-  if(player.st==='hurt'){ return frameOf(PI.hurt, Math.floor((1-player.hurt/22)*3)); }
+  if(player.st==='hurt'){ return frameOf(PI.hurt, 1); }
   if(player.st==='atk'){ const set=player.atkDir==='up'?PI.atkup:(player.atkDir==='down'?PI.atkdn:PI.atk); return frameOf(set, Math.floor(player.atkT*6/ATK_T)); }
   if(player.st==='cast'){ const t=player.castT; return frameOf(PI.cast, t<8?0:(t<13?1:(t<24?2:3))); }
   if(player.st==='jump'){ // cuadro según la fase del arco (sin parpadeo)
@@ -548,7 +548,7 @@ function maybeEnrage(){ const st=equilibrio>=70?3:(equilibrio>=35?2:1);
   if(st>(boss.stage||1) && equilibrio<EQUIL_WIN){ boss.stage=st; shake=14; sfx('alert'); spawnFX('aura',boss.x,boss.y-boss.h*0.5,42,{scale:boss.h*1.25});
     if(st===2){ boss.axeIdx=1; boss.rootIdx=1; say('El Trauco se inquieta…','#ffe58a'); }
     else { boss.enraged=true; say('¡El Trauco enfurece!','#ff9a80'); } } }
-function hurtPlayer(){ if(player.inv>0||state!=='play')return; sfx('hurt');player.vida--; num(player.x,player.y-player.h,'-1 hoja','hurt',1.1);player.inv=80;player.hurt=22;player.casting=false;player.healing=false;player.healT=0;player.dashing=false;player.x-=player.face*24; shake=10; if(player.vida<=0)loseGame(); }
+function hurtPlayer(){ if(player.inv>0||state!=='play')return; sfx('hurt');player.vida--; num(player.x,player.y-player.h,'-1 hoja','hurt',1.1);player.inv=80;player.hurt=22;player.casting=false;player.healing=false;player.healT=0;player.dashing=false;{ const lejos=Math.sign(player.x-boss.x)||-player.face; player.vx=lejos*PSPD*1.5; player.face=-lejos; } shake=10; if(player.vida<=0)loseGame(); }
 function onGroundLevel(){ return player.onGround && player.y>=groundY-4; }
 // ---------- hacha boomerang ----------
 function throwAxe(){ sfx('throw');
@@ -1850,8 +1850,12 @@ function lvMove(p,dir,up,down){
   if(p.cut&&p.jage>=6){ if(p.vy<0) p.vy*=0.45; p.cut=false; }
   if(p.dashCD>0) p.dashCD--;
   if(p.dash>0){ p.dash--; p.vx=p.face*0.32; p.vy=0; }
-  else if(!p.climb){ const aire=!p.on, target=dir*(aire?AIRE:moveMag())*run*(p.atk>0&&p.on?0.75:1); if(p.hurt<=12&&!(p.fly&&dir*p.vx>=0)) p.vx+=(target-p.vx)*(aire?0.6:0.35); if(Math.abs(p.vx)<0.005) p.vx=0; if(dir&&!p.atk) p.face=Math.sign(dir);
+  else if(!p.climb){ const aire=!p.on, target=dir*(aire?AIRE:moveMag())*run*(p.atk>0&&p.on?0.75:1); if(p.hurt>0) p.vx*=0.9; else if(!(p.fly&&dir*p.vx>=0)) p.vx+=(target-p.vx)*(aire?0.6:0.35); if(Math.abs(p.vx)<0.005) p.vx=0; if(dir&&!p.atk&&p.hurt<=0) p.face=Math.sign(dir);
     p.vy=Math.min(0.46,p.vy+lvG); }
+  // si hay techo encima, el salto se redondea antes de tocarlo; si solo roza una esquina, la esquiva
+  if(p.vy<0&&!p.climb&&p.soga===null){ let d=0; while(d<3.6&&!lvBoxSolid(p.x,p.y-d-0.1)) d+=0.1;
+    if(d<3.6){ let libre=false; for(const o of [0.08,-0.08,0.16,-0.16,0.24,-0.24]) if(!lvBoxSolid(p.x+o,p.y)&&!lvBoxSolid(p.x+o,p.y-d-0.6)){ if(d<0.5){ p.x+=o; libre=true; } break; }
+      if(!libre) p.vy=Math.max(p.vy,-Math.sqrt(2*lvG*d)); } }
   // eje X
   let nx=p.x+p.vx;
   if(lvBoxSolid(nx,p.y)){ const s=Math.sign(p.vx); let k=0; while(k++<20 && !lvBoxSolid(p.x+s*0.02,p.y)) p.x+=s*0.02; p.vx=0; p.dash=0; } else p.x=nx;
@@ -1872,10 +1876,10 @@ function lvMove(p,dir,up,down){
 }
 
 // ---------- daño / reaparición ----------
-function lvHurt(back){ const p=LV.p; if(!back && (player.inv>0||p.dash>0)) return;
+function lvHurt(back,de){ const p=LV.p; if(!back && (player.inv>0||p.dash>0)) return;
   player.vida--; LV.hitsTaken++; sfx('hurt'); shake=10; lvNum(p.x,p.y-1.7,'-1 hoja','hurt'); player.inv=80;
   if(player.vida<=0){ player.vida=5; lvRespawn(LV.check); LV.logs=[]; LV.orbs=[]; lvSay('Vuelves a la última fogata',120); return; }
-  if(back){ sfx('splash'); lvRespawn(p.safe); } else { p.hurt=18; p.vy=-0.2; p.vx=-p.face*0.12; p.climb=false; p.atk=0; if(p.soga!==null){ p.slast=p.soga; p.scd=34; p.soga=null; } } }
+  if(back){ sfx('splash'); lvRespawn(p.safe); } else { const lejos=de===undefined||Math.abs(p.x-de)<0.05?-p.face:Math.sign(p.x-de); p.hurt=16; p.vy=-0.13; p.vx=lejos*0.1; p.face=-lejos; p.fly=0; p.climb=false; p.atk=0; if(p.soga!==null){ p.slast=p.soga; p.scd=34; p.soga=null; } } }
 function lvRespawn(q){ const p=LV.p; LV.temp=null; Object.assign(p,{x:q.x,y:q.y,vx:0,vy:0,soga:null,fly:0,dash:0,atk:0,cast:0,hurt:0,climb:false,ride:undefined,on:true}); LV.crumb={}; lvCam(true); }
 
 // ---------- números ----------
@@ -1885,7 +1889,7 @@ function lvNum(x,y,text,type,big){ LV.fx.push({x,y,text,type,big:big||1,t:0,life
 const FOE={frog:{hp:20,w:0.9,h:0.8,xp:6}, guina:{hp:35,w:1.3,h:0.9,xp:12}, chucao:{hp:15,w:0.8,h:0.7,xp:8}, spider:{hp:20,w:0.9,h:0.8,xp:8}};
 function lvInitFoe(f){ const d=FOE[f.type]; const hp=f.type==='brujo'?d.hp:Math.round(d.hp*[1,1.3,1.6,1.6][LV.n]); Object.assign(f,{hp:hp,max:hp,x0:f.x+0.5,y0:f.y,px:f.x+0.5,py:f.y,vx:0,vy:0,dir:-1,t:Math.floor(Math.random()*60),flash:0,dead:false});
   if(f.type==='brujo') lvInitMagic(f); else lvInitBicho(f); }
-function lvDamageFoe(f,base,type,pts){ if(f.type==='brujo'&&lvBrLejos(f)){ sfx('tink'); if(f.st==='hide') lvNum(f.px,f.py-2,'¡Se esconde en su poncho!','pact',0.7); return; }
+function lvDamageFoe(f,base,type,pts){ if(f.type==='brujo'&&lvBrLejos(f)){ sfx('tink'); if(f.st==='hide') lvNum(f.px,f.py-2,'¡Escapa hecho luz!','pact',0.7); return; }
   puff(f.px,f.py-0.4,8,'#fff2c0',{vx:0.11,up:-0.08,g:0.005}); const crit=roll(pts), d=Math.round(base*(crit?CRIT_MULT:1)*(f.type==='brujo'&&!lvBrAbierto(f)?0.5:1));   // el macuñ lo protege hasta que queda mareado
    f.hp-=d; f.flash=12; if(f.hp<=0) sfx('die'); if(f.type!=='brujo') lvGolpeBicho(f); sfx(crit?'crit':'hit'); hitstop=crit?6:3; shake=crit?12:5;
   lvNum(f.px,f.py-FOE[f.type].h-0.4,d+(crit?'!':''),crit?'crit':type,crit?1.45:1); if(crit) lvNum(f.px,f.py-FOE[f.type].h-1,'¡CRÍTICO!','crit',0.75);
@@ -1953,7 +1957,7 @@ function lvTick(){
   if(p.on&&p.ride===undefined&&p.hurt<=0){ const j=Math.floor(p.y+0.01); const ok=[-1,0,1].every(d=>{ const i=Math.floor(p.x)+d, c=lvChar(i,j); return (c==='#'||c==='=')&&lvChar(i,j-1)!=='^'&&lvChar(i,j-1)!=='T'; }); if(ok) p.safe={x:p.x,y:p.y}; }
   // bichos
   for(const f of LV.m.foes){ if(f.dead) continue; lvFoeStep(f); const d=FOE[f.type];
-    if(player.inv<=0&&p.dash<=0&&!(f.type==='brujo'&&lvBrSinDano(f))&&!LV_CANSADO[f.st]&&lvOver([p.x-lvHW,p.y-lvPH,p.x+lvHW,p.y],f.px-d.w/2*0.8,f.py-d.h*0.8,f.px+d.w/2*0.8,f.py)) lvHurt(false); }
+    if(player.inv<=0&&p.dash<=0&&!(f.type==='brujo'&&lvBrSinDano(f))&&!LV_CANSADO[f.st]&&lvOver([p.x-lvHW,p.y-lvPH,p.x+lvHW,p.y],f.px-d.w/2*0.8,f.py-d.h*0.8,f.px+d.w/2*0.8,f.py)) lvHurt(false,f.px); }
   // troncos
   for(const s of LV.m.spawners){ if(LV.t>=s.first&&(LV.t-s.first)%s.every===0) LV.logs.push({x:s.x,y:s.y,vx:s.dir*0.065,vy:0,hp:20,a:0,dir:s.dir}); }
   for(const o of LV.logs){ o.age=(o.age||0)+1; if(o.age>1250) o.dead=true;   // se deshacen, para que no se amontonen
@@ -1962,7 +1966,7 @@ function lvTick(){
     o.air=!on; o.y=ny; if(on) o.vx=o.dir*0.065*(1+0.0); else o.vx*=0.9;
     const nx=o.x+o.vx; if(lvSolid(Math.floor(nx+Math.sign(o.vx)*0.42),Math.floor(o.y-0.4))){ o.dir=-o.dir; o.vx=-o.vx; } else o.x=nx;
     if(o.y>LV.m.h-4.9&&(o.x<2||o.x>LV.m.w-2)) o.dead=true; if(o.y>LV.m.h) o.dead=true;
-    if(player.inv<=0&&p.dash<=0&&Math.abs(p.x-o.x)<0.62&&p.y>o.y-0.75&&p.y-lvPH<o.y) lvHurt(false); }
+    if(player.inv<=0&&p.dash<=0&&Math.abs(p.x-o.x)<0.62&&p.y>o.y-0.75&&p.y-lvPH<o.y) lvHurt(false,o.x); }
   LV.logs=LV.logs.filter(o=>!o.dead);
   // emboscadas: la puerta se abre cuando no queda ningún guardián
   for(const id of LV.m.arenas) if(!LV.flags[id]&&!LV.m.foes.some(f=>f.g===id&&!f.dead)){ LV.flags[id]=true; lvSay('¡El paso se abre!',110); lvStartPan(id); }
@@ -2028,7 +2032,7 @@ function lvTile(c,i,j,x,y,T){
 function lvStand(name,i,cx,footY,refW){ const im=lvim(name,i), ref=lvim(name,0); if(!im||!ref) return false; const k=refW/ref.naturalWidth; ctx.drawImage(im,cx-im.naturalWidth*k/2,footY-im.naturalHeight*k,im.naturalWidth*k,im.naturalHeight*k); return true; }
 function lvPlayerImg(){ const p=LV.p;
   if(p.dash>0) return frameOf(PI.run,Math.floor(p.anim/3)%6);
-  if(p.hurt>0) return frameOf(PI.hurt,Math.floor((18-p.hurt)/6));
+  if(p.hurt>0) return frameOf(PI.hurt,1);
   if(p.atk>0) return frameOf(p.atkDir==='up'?PI.atkup:(p.atkDir==='down'?PI.atkdn:PI.atk),Math.floor(p.atk*6/ATK_T));
   if(p.cast>0) return frameOf(PI.cast,p.cast<8?0:(p.cast<13?1:(p.cast<24?2:3)));
   if(p.climb){ const c=lvim('climb',((Math.floor(p.y*4.5)%6)+6)%6); return c||frameOf(PI.jump,1+(Math.floor(p.y*3)&1)); }
@@ -2078,7 +2082,7 @@ function lvDraw(){
   for(const g of LV.ghosts){ ctx.save(); ctx.globalAlpha=0.4*(1-g.t/14); drawAnim(g.im,X(g.x),Y(g.y)+2,T*1.7,g.face); ctx.restore(); }
   // pudú (se aplasta al caer; la entrada al portal la dibuja lvDrawEnter)
   if(LV.enter) lvDrawEnter(X,Y,T); else
-  if(p.soga===null){ ctx.save(); if(player.inv>0&&(player.inv>>2)%2) ctx.globalAlpha=0.55; const px=X(p.x), py=Y(p.y)+2+(LV.dip||0)*T, k=LV.squash/10;
+  if(p.soga===null){ ctx.save(); if(player.inv>0&&(player.inv>>3)%2) ctx.globalAlpha=0.7; const px=X(p.x), py=Y(p.y)+2+(LV.dip||0)*T, k=LV.squash/10;
     ctx.translate(px,py);
     if(k>0) ctx.scale(1+0.2*k,1-0.17*k); else if(!p.on&&!p.climb) ctx.scale(1-Math.min(0.07,Math.abs(p.vy)*0.2),1+Math.min(0.1,Math.abs(p.vy)*0.26));
     drawAnim(lvPlayerImg(),0,0,T*1.7,p.face); ctx.restore(); }
@@ -2146,7 +2150,7 @@ function lvMagicState(x,t){ const c=(t+Math.floor(x/4)*80)%240; return c<150?0:(
 // ---------- temporal ----------
 const GUST=520;
 function lvStormStep(){ const st=LV.def.storm, p=LV.p;
-  if(LV.temp&&!LV.m.foes.some(f=>f.type==='brujo'&&!f.dead&&f.st==='storm')) LV.temp=null;   // si lo interrumpen, se corta
+  if(LV.temp&&!LV.m.foes.some(f=>f.type==='brujo'&&!f.dead&&(f.st==='storm'||f.st==='barrido'))) LV.temp=null;   // si lo interrumpen, se corta
   if(!st) return;
   LV.wind=0; if(st.wind){ const c=LV.t%GUST, dir=Math.floor(LV.t/GUST)%2?1:-1;
     if(c===GUST-200) lvSay('¡Viene una racha de viento! '+(dir>0?'→→':'←←'),60);
@@ -2160,34 +2164,61 @@ function lvStormStep(){ const st=LV.def.storm, p=LV.p;
 
 // la tempestad del brujo: cortinas de rayos en toda la pantalla. Cada tanda cae donde antes estaba el hueco
 const TEMP_SEP=2.4, TEMP_R=0.68, TEMP_INI=45;
-function lvTempStart(fase){ LV.temp={k:0,n:-1,w:0,x0:LV.p.x,aviso:[0,62,56,48][fase],tandas:[0,2,3,4][fase]}; lvSay('«¡Que venga el temporal!» Métete entre los rayos',110); sfx('thunderFar'); }
+function lvTempStart(fase){ LV.temp={k:0,n:-1,w:0,x0:LV.p.x,aviso:[0,62,56,48][fase],tandas:[0,2,3,4][fase]}; lvSay('«¡Que venga el temporal!» ¡Sal de las chispas!',110); sfx('thunderFar'); }
+const BAR_SEP=1.6, BAR_R=0.85, BAR_AVISO=50, BAR_SALVO=3.4;
+function lvBarridoStart(f,fase){ const p=LV.p, izq=f.a+0.5, der=f.b+0.5, d=p.x<(izq+der)/2?1:-1;   // parte del lado donde estás y te corre al otro
+  const desde=d>0?izq:der, hasta=d>0?der-BAR_SALVO:izq+BAR_SALVO, xs=[]; for(let x=desde;(hasta-x)*d>=0;x+=BAR_SEP*d) xs.push(x);
+  LV.temp={barrido:true,k:0,d,xs,cada:[0,19,17,15.5][fase],ult:-99,refugio:(d>0?der:izq)-d*BAR_SALVO*0.5};
+  lvSay('«¡Que corra el venado!» ¡Arranca hacia '+(d>0?'la derecha →':'la izquierda ←')+'!',130); sfx('thunderFar'); }
+const lvBarridoCae=(t,i)=>TEMP_INI+Math.round(i*t.cada)+BAR_AVISO;
+function lvBarridoStep(p){ const t=LV.temp; t.k++;
+  t.xs.forEach((x,i)=>{ const c=lvBarridoCae(t,i); if(t.k===c){ shake=8; t.ult=t.k; sfx('zap'); if(Math.abs(p.x-x)<BAR_R) lvHurt(false,x-t.d); } });
+  if(t.k>lvBarridoCae(t,t.xs.length-1)+30){ LV.temp=null; return true; } return false; }
+function lvDrawBarrido(X,Y,T,t,y0,h){ const w=view.dw, x0=view.ox; let flash=0;
+  // el rincón a salvo
+  const rx=X(t.refugio), ry=lvRayoSuelo(t.refugio,Y); if(ry!==null){ const R=T*BAR_SALVO*0.4, pulso=0.6+0.4*Math.sin(time*0.2); glowDot(rx,ry,R,'170,255,120'); ctx.strokeStyle='rgba(200,255,150,'+pulso+')'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.ellipse(rx,ry,R,R*0.2,0,0,7); ctx.stroke(); }
+  t.xs.forEach((wx,i)=>{ const c=lvBarridoCae(t,i), d=t.k-c, x=X(wx); if(d>=0&&d<6) flash=Math.max(flash,1-d/6); if(x<x0-T*2||x>x0+w+T*2) return; const sem=Math.floor(wx*7)+i*13;
+    if(d<0&&d>=-BAR_AVISO) lvDrawAviso(x,y0,T,1+d/BAR_AVISO,sem,lvRayoSuelo(wx,Y),t.k);
+    else if(d>=0&&d<20) lvDrawRayo(x,wx,y0,h,T,Y,d,sem,i); });
+  if(flash>0){ ctx.fillStyle='rgba(225,238,255,'+0.18*flash+')'; ctx.fillRect(x0,y0,w,h); } }
 function lvTempStep(p){ const T=LV.temp; if(!T) return true;   // true = terminó
+  if(T.barrido) return lvBarridoStep(p);
   if(++T.k<TEMP_INI) return false;
   if(T.n<0||T.w>T.aviso+24){ T.n++; T.w=0; if(T.n>=T.tandas){ LV.temp=null; return true; } const base=T.x0+(T.n%2)*TEMP_SEP/2, c=Math.round((p.x-base)/TEMP_SEP); T.xs=[]; for(let q=-9;q<=9;q++) T.xs.push(base+(c+q)*TEMP_SEP); sfx('tink'); }
   if(++T.w===T.aviso){ shake=16; sfx('thunder'); if(T.xs.some(x=>Math.abs(p.x-x)<TEMP_R)) lvHurt(false); }
   return false; }
-function lvDrawTemp(X,Y,T){ const t=LV.temp; if(!t) return; const w=view.dw, h=view.dh, x0=view.ox, y0=view.oy, q=Math.min(1,t.k/TEMP_INI);
-  ctx.fillStyle='rgba(3,6,20,'+(0.38*q)+')'; ctx.fillRect(x0,y0,w,h);
-  ctx.strokeStyle='rgba(200,225,255,0.5)'; ctx.lineWidth=2; ctx.beginPath(); for(let k=0;k<150*q;k++){ const u=(lvRnd(k,31)+time*0.045*(0.8+lvRnd(k,32)*0.4))%1, x=x0+((lvRnd(k,33)*1.5*w+u*0.5*h)%(w*1.3))-w*0.15, y=y0+u*h*1.15-h*0.08; ctx.moveTo(x,y); ctx.lineTo(x+h*0.045,y+h*0.09); } ctx.stroke();
-  if(t.k<TEMP_INI){ if((t.k>16&&t.k<20)||(t.k>30&&t.k<33)){ ctx.fillStyle='rgba(210,230,255,0.28)'; ctx.fillRect(x0,y0,w,h); } return; }
-  if(!t.xs) return;
-  t.xs.forEach((wx,num)=>{ const x=X(wx); if(x<x0-T*2||x>x0+w+T*2) return; const sem=Math.floor(wx*7)+t.n*13;
-    if(t.w<t.aviso){ const k=t.w/t.aviso, pulso=(Math.floor(t.w/(k>0.7?3:6))%2)?1:0.55, g=ctx.createLinearGradient(x-T*TEMP_R,0,x+T*TEMP_R,0); g.addColorStop(0,'rgba(255,230,90,0)'); g.addColorStop(0.5,'rgba(255,236,130,'+(0.07+0.2*k)*pulso+')'); g.addColorStop(1,'rgba(255,230,90,0)');
-      ctx.fillStyle=g; ctx.fillRect(x-T*TEMP_R,y0,T*TEMP_R*2,h);
-      // la carga eléctrica baja desde las nubes
-      ctx.strokeStyle='rgba(255,244,170,'+(0.35+0.55*k)*pulso+')'; ctx.lineWidth=1.5; ctx.beginPath(); let px=x; ctx.moveTo(px,y0); for(let q=1;q<=14;q++){ px=x+(lvRnd(q,sem+(t.w>>2))-0.5)*T*0.45; ctx.lineTo(px,y0+h*k*q/14); } ctx.stroke();
-      ctx.fillStyle='rgba(255,236,120,'+(0.55+0.4*pulso)+')'; ctx.beginPath(); ctx.moveTo(x-T*0.28,y0+T*1.5); ctx.lineTo(x+T*0.28,y0+T*1.5); ctx.lineTo(x,y0+T*2); ctx.fill(); }
-    else if(t.w<t.aviso+20){ const d=t.w-t.aviso, f=(d>5&&d<8)?0.35:1-d/20; ctx.lineCap='round'; ctx.lineJoin='miter';
+function lvRayoSuelo(wx,Y){ for(let j=Math.max(0,Math.floor(LV.p.y)-4);j<LV.m.h;j++){ const c=lvChar(Math.floor(wx),j); if(c==='#'||c==='=') return Y(j); } return null; }
+// dónde va a caer: la nube se carga arriba, baja un hilo de luz y el suelo empieza a chisporrotear
+function lvDrawAviso(x,y0,T,k,sem,gy,w){ const tic=Math.floor(w/(k>0.7?3:5)), zig=(pts,a,l)=>{ ctx.strokeStyle='rgba(120,160,255,'+a*0.45+')'; ctx.lineWidth=l*3; ctx.beginPath(); pts.forEach(([u,v],i)=>i?ctx.lineTo(u,v):ctx.moveTo(u,v)); ctx.stroke(); ctx.strokeStyle='rgba(235,244,255,'+a+')'; ctx.lineWidth=l; ctx.stroke(); };
+  if(gy===null) return; ctx.save(); ctx.lineCap='round';
+  // solo el suelo se carga: la marca mide justo lo que golpea y lo de en medio queda limpio
+  const R=T*TEMP_R; ctx.fillStyle='rgba(18,24,54,'+(0.35+0.35*k)+')'; ctx.beginPath(); ctx.ellipse(x,gy,R,R*0.24,0,0,7); ctx.fill();
+  glowDot(x,gy,R*(0.45+0.55*k),'140,180,255');
+  const aro=[]; for(let i=0;i<=18;i++){ const an=i*Math.PI/9, m=1+(lvRnd(i%18,sem+tic+4)-0.5)*0.3; aro.push([x+Math.cos(an)*R*m,gy+Math.sin(an)*R*0.24*m]); } zig(aro,0.45+0.55*k,1.6);
+  for(let i=0;i<5;i++){ let u=x+(lvRnd(i,sem+tic)-0.5)*R*1.6, v=gy; const p=[[u,v]]; for(let j=1;j<=3;j++){ u+=(lvRnd(i+j*9,sem+tic)-0.5)*T*0.3; v-=T*(0.07+0.34*k)*(0.4+0.6*lvRnd(i*3+j,tic)); p.push([u,v]); } zig(p,0.4+0.6*k,1.1); }
+  // motas de carga que suben
+  ctx.fillStyle='rgba(215,232,255,'+(0.5+0.5*k)+')'; for(let i=0;i<6;i++){ const u=(lvRnd(i,sem)+w*0.02*(1+lvRnd(i,sem+2)))%1; ctx.beginPath(); ctx.arc(x+(lvRnd(i,sem+1)-0.5)*R*1.5,gy-u*T*(0.6+1.6*k),Math.max(1,T*0.045*(1-u)),0,7); ctx.fill(); }
+  ctx.restore(); }
+function lvDrawRayo(x,wx,y0,h,T,Y,d,sem,num){ const f=(d>5&&d<8)?0.35:1-d/20, t={w:d*2}; ctx.lineCap='round'; ctx.lineJoin='miter';
       // cada rayo es distinto: tramos cortos, quiebres bruscos y ramas
-      const pts=[[x+(lvRnd(1,sem)-0.5)*T*1.6,y0-6]]; let yy=y0, q=2; while(yy<y0+h){ yy+=h*(0.035+lvRnd(q,sem+1)*0.075); const lejos=Math.max(0,1-(yy-y0)/(h*0.5)); pts.push([x+(lvRnd(q,sem+(t.w>>3))-0.5)*T*(0.9+lejos*0.9),yy]); q++; }
+      const pts=[[x+(lvRnd(1,sem)-0.5)*T*1.6,y0-6]]; let yy=y0, q=2; const suelo=lvRayoSuelo(wx,Y), fin=suelo===null?y0+h:suelo; while(yy<fin){ yy=Math.min(fin,yy+h*(0.035+lvRnd(q,sem+1)*0.075)); const lejos=Math.max(0,1-(yy-y0)/(h*0.5)); pts.push([x+(yy>=fin?0:1)*(lvRnd(q,sem+(t.w>>3))-0.5)*T*(0.9+lejos*0.9),yy]); q++; }
       const path=l=>{ ctx.beginPath(); ctx.moveTo(l[0][0],l[0][1]); for(const [a,b] of l) ctx.lineTo(a,b); ctx.stroke(); };
       const ramas=[]; for(let r=2;r<pts.length-2;r+=3+(num%2)){ let [a,b]=pts[r]; const lado=lvRnd(r,sem+5)<0.5?-1:1, l=[[a,b]]; for(let u=0;u<3;u++){ a+=lado*T*(0.25+lvRnd(r*4+u,sem)*0.45); b+=T*(0.15+lvRnd(r*5+u,sem)*0.6); l.push([a,b]); } ramas.push(l); }
       ctx.strokeStyle='rgba(120,160,255,'+f*0.16+')'; ctx.lineWidth=T*0.85; path(pts); ctx.strokeStyle='rgba(150,190,255,'+f*0.4+')'; ctx.lineWidth=T*0.34; path(pts);
       ctx.strokeStyle='rgba(215,232,255,'+f*0.85+')'; ctx.lineWidth=Math.max(1.5,T*0.055); ramas.forEach(path);
       ctx.strokeStyle='rgba(255,255,255,'+f+')'; ctx.lineWidth=Math.max(2,T*(0.09+lvRnd(3,sem)*0.09)); path(pts);
       // golpe contra el suelo
-      let gy=null; for(let j=Math.max(0,Math.floor(LV.p.y)-4);j<LV.m.h;j++){ const c=lvChar(Math.floor(wx),j); if(c==='#'||c==='='){ gy=Y(j); break; } }
-      if(gy!==null){ const rad=T*(0.35+d*0.05), g=ctx.createRadialGradient(x,gy,0,x,gy,rad); g.addColorStop(0,'rgba(255,255,255,'+f+')'); g.addColorStop(1,'rgba(140,180,255,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,gy,rad,0,7); ctx.fill(); } } });
+      const gy=lvRayoSuelo(wx,Y);
+      if(gy!==null){ const rad=T*(0.35+d*0.05), g=ctx.createRadialGradient(x,gy,0,x,gy,rad); g.addColorStop(0,'rgba(255,255,255,'+f+')'); g.addColorStop(1,'rgba(140,180,255,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,gy,rad,0,7); ctx.fill(); } }
+function lvDrawTemp(X,Y,T){ const t=LV.temp; if(!t) return; const w=view.dw, h=view.dh, x0=view.ox, y0=view.oy, q=Math.min(1,t.k/TEMP_INI);
+  ctx.fillStyle='rgba(3,6,20,'+(0.38*q)+')'; ctx.fillRect(x0,y0,w,h);
+  ctx.strokeStyle='rgba(200,225,255,0.5)'; ctx.lineWidth=2; ctx.beginPath(); for(let k=0;k<150*q;k++){ const u=(lvRnd(k,31)+time*0.045*(0.8+lvRnd(k,32)*0.4))%1, x=x0+((lvRnd(k,33)*1.5*w+u*0.5*h)%(w*1.3))-w*0.15, y=y0+u*h*1.15-h*0.08; ctx.moveTo(x,y); ctx.lineTo(x+h*0.045,y+h*0.09); } ctx.stroke();
+  if(t.k<TEMP_INI){ if((t.k>16&&t.k<20)||(t.k>30&&t.k<33)){ ctx.fillStyle='rgba(210,230,255,0.28)'; ctx.fillRect(x0,y0,w,h); } }
+  if(t.barrido){ lvDrawBarrido(X,Y,T,t,y0,h); return; }
+  if(t.k<TEMP_INI||!t.xs) return;
+  t.xs.forEach((wx,num)=>{ const x=X(wx); if(x<x0-T*2||x>x0+w+T*2) return; const sem=Math.floor(wx*7)+t.n*13;
+    if(t.w<t.aviso){ lvDrawAviso(x,y0,T,t.w/t.aviso,sem,lvRayoSuelo(wx,Y),t.w); }
+    else if(t.w<t.aviso+20) lvDrawRayo(x,wx,y0,h,T,Y,t.w-t.aviso,sem,num); });
   if(t.w>=t.aviso&&t.w<t.aviso+8){ ctx.fillStyle='rgba(225,238,255,'+(0.4*(1-(t.w-t.aviso)/8))+')'; ctx.fillRect(x0,y0,w,h); } }
 
 // ---------- brujería: bolas de mala luz (la espada se las devuelve al brujo) ----------
@@ -2198,7 +2229,7 @@ function lvOrbStep(){ const p=LV.p, box=p.atk>2&&p.atk<16?lvSwordBox():null, br=
     if(box&&!o.onda&&br&&lvOver(box,o.x-0.35,o.y-0.35,o.x+0.35,o.y+0.35)){ o.vuelta=true; o.t=0; hitstop=3; sfx('deflect'); puff(o.x,o.y,8,'#ffffd0',{vx:0.1}); continue; }
     if((box&&lvOver(box,o.x-0.3,o.y-0.3,o.x+0.3,o.y+0.3))||LV.shots.some(s=>Math.abs(s.x-o.x)<0.6&&Math.abs(s.y-o.y)<0.7)){ o.dead=true; puff(o.x,o.y,10,'#d8ff7a',{vx:0.1}); sfx('deflect'); player.esencia=Math.min(100,player.esencia+4); continue; }
     if(o.t>220||lvSolid(Math.floor(o.x),Math.floor(o.y))){ o.dead=true; puff(o.x,o.y,6,'#b6e05a'); continue; }
-    if(player.inv<=0&&p.dash<=0&&Math.abs(o.x-p.x)<(o.onda?0.45:0.55)&&o.y>p.y-lvPH-0.2&&o.y<p.y+0.1){ o.dead=true; lvHurt(false); } }
+    if(player.inv<=0&&p.dash<=0&&Math.abs(o.x-p.x)<(o.onda?0.45:0.55)&&o.y>p.y-lvPH-0.2&&o.y<p.y+0.1){ o.dead=true; lvHurt(false,o.x-o.vx*6); } }
   LV.orbs=LV.orbs.filter(o=>!o.dead); }
 
 // ---------- criaturas y brujo ----------
@@ -2278,7 +2309,7 @@ const BICHO={
     else if(f.st==='air'){ if(lvVolar(f)){ lvEst(f,'land'); lvPolvo(f.px,f.y0,8); } }
     else if(f.st==='land'){ if(f.k>16){ lvEst(f,'idle'); f.cd=cerca?20:55; } }
     else if(f.st==='tongueW'){ f.dir=f.k<8?(dx<0?-1:1):f.dir; if(f.k>18){ lvEst(f,'tongue'); sfx('swing'); } }
-    else if(f.st==='tongue'){ const L=3.1*Math.sin(Math.min(1,f.k/16)*Math.PI), m=dx*f.dir; if(m>0&&m<L+0.3&&Math.abs(p.y-f.py)<0.9) lvHurt(false); if(f.k>=16){ lvEst(f,'rest'); } }
+    else if(f.st==='tongue'){ const L=3.1*Math.sin(Math.min(1,f.k/16)*Math.PI), m=dx*f.dir; if(m>0&&m<L+0.3&&Math.abs(p.y-f.py)<0.9) lvHurt(false,f.px); if(f.k>=16){ lvEst(f,'rest'); } }
     else if(f.st==='rest'){ if(f.k>30){ lvEst(f,'idle'); f.cd=25; } } },
 
   guina(f,p,dx,dy){ const ve=Math.abs(dx)<7.5&&Math.abs(dy)<2.2;
@@ -2382,64 +2413,77 @@ function lvDrawFoe(f,X,Y,T){ if(f.type==='brujo') return lvDrawBrujo(f,X,Y,T);
 // ====================================================================
 //  EL BRUJO DE LA MAYORÍA: mini jefe con 18 cuadros y tres fases
 // ====================================================================
-const BR_ANCLA=[[166,309],[167,305],[180,286],[173,291],[177,289],[180,289],[176,321],[173,313],[184,298],[197,300],[184,296],[171,298],[162,243],[161,228],[162,229],[160,227],[157,249],[140,241]];
-const BR_RONDA=[null,['cast','dive','storm','ring','blink','sweep'],['storm','ring','dive','sweep','cast','rain','blink'],['storm','rain','blink','sweep','ring','dive','cast']];
+const BR_ANCLA=[[171,297],[168,290],[180,286],[177,298],[179,297],[186,302],[176,321],[173,325],[196,319],[196,315],[177,320],[175,321],[162,243],[161,228],[162,229],[160,227],[157,249],[140,241]];
+const BR_RONDA=[null,['cast','dive','storm','ring','barrido','blink','sweep'],['storm','ring','dive','barrido','sweep','cast','rain','blink'],['storm','barrido','rain','blink','sweep','ring','dive','cast']];
 const lvBrFase=f=>f.hp<f.max*0.3?3:(f.hp<f.max*0.65?2:1);
 const lvBrLejos=f=>f.st==='wait'||f.st==='intro'||f.st==='hide'||f.st==='blink';
-const lvBrSinDano=f=>lvBrLejos(f)||(f.st==='sweep'&&f.k<=Math.round(40*[1,1,0.82,0.7][lvBrFase(f)]))||f.st==='stun'||f.st==='getup'||f.st==='tired';   // tocarlo así no hiere
+const lvBrSinDano=f=>lvBrLejos(f)||(f.st==='sweep'&&f.k<=Math.round(BR_SW*[1,1,0.82,0.7][lvBrFase(f)]))||f.st==='stun'||f.st==='getup'||f.st==='tired';   // tocarlo así no hiere
 const lvBrAbierto=f=>f.st==='stun'||f.st==='getup'||f.st==='tired';                 // recibe el daño completo
-const BR_VOZ={intro:'laugh',storm:'laugh',cast:'spell',ring:'spell',rain:'spell'};
+const BR_VOZ={intro:'laugh',storm:'laugh',barrido:'laugh',cast:'spell',ring:'spell',rain:'spell'};
 function lvBrujoGo(f,st){ f.st=st; f.k=0; if(BR_VOZ[st]) sfx(BR_VOZ[st]); }
 function lvHumo(x,y,n){ puff(x,y,n,'#3f5a2a',{vx:0.11,up:-0.07,dn:0.07,g:0}); puff(x,y,Math.ceil(n/2),'#c9e86a',{vx:0.08,up:-0.08,g:0.002}); }
+// se da vuelta solo si el pudú está claramente al otro lado, y no dos veces seguidas
+function lvBrMira(f,dx){ if(f.giro>0) return; const d=dx<0?-1:1; if(d!==f.dir&&Math.abs(dx)>1.3){ f.dir=d; f.giro=45; } }
+const BR_SW=48;   // duración del aviso de la embestida
+// viaje mágico: se recoge en una luz, la luz cruza hasta el destino y vuelve a tomar forma (se ve a dónde va)
+function lvBrViaje(f,k,x1,y1,t1,t2,t3){ if(k<=1||!f.v0) f.v0={x:f.px,y:f.py};
+  if(k<=t1){ f.esc=1-k/t1; return; }
+  if(k<=t2){ const q=ease((k-t1)/(t2-t1)); f.px=f.v0.x+(x1-f.v0.x)*q; f.py=f.v0.y+(y1-f.v0.y)*q-Math.sin(q*Math.PI)*0.9; f.esc=0; puff(f.px,f.py-1.5,2,'#dcff8a',{vx:0.015,up:-0.02,dn:0.02,g:0}); if(k===t2){ f.px=x1; f.py=y1; lvHumo(x1,y1-1.3,12); sfx('tink'); } return; }
+  const q=Math.min(1,(k-t2)/(t3-t2)); f.px=x1; f.py=y1; f.esc=q+Math.sin(q*Math.PI)*0.12; }
 function lvBola(x,y,ang,v,extra){ LV.orbs.push(Object.assign({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,t:0},extra)); }
 function lvBrujo(f,p,dx){ const G=f.y0, hi=G-1.6, fase=lvBrFase(f), r=[1,1,0.82,0.7][fase], cl=x=>lvCl(x,f.a+0.5,f.b+0.5);
   if(f.fase===undefined){ f.fase=1; f.n=0; f.refl=0; }
+  if(!f.dir) f.dir=-1; if(f.giro>0) f.giro--; f.esc=1;
   if(f.st!=='wait'&&fase>f.fase){ f.fase=fase; f.n=0; shake=10; sfx('wave'); lvHumo(f.px,f.py-1.2,22); lvSay(fase===2?'«¡Ahora verás lo que sabe la Mayoría!»':'«¡Que caiga la mala luz!»',130);
     const l=LV.m.foes.find(q=>q.type==='luz'&&q.summon&&q.dead); if(l) Object.assign(l,{dead:false,hp:l.max,px:f.px,py:f.py-1,st:'idle',k:0,cd:60}); }
-  if(f.st==='wait'){ f.py=hi+Math.sin(f.t*0.05)*0.2; f.dir=dx<0?-1:1; if(p.x>f.a-1){ lvBrujoGo(f,'intro'); sfx('wave'); lvSay('Un brujo de la Mayoría te corta el paso. ¡Devuélvele la mala luz con la espada!',210); } return; }
-  if(f.st==='intro'){ f.dir=dx<0?-1:1; f.py+=(hi-0.5-f.py)*0.04; if(f.k>75) lvBrujoGo(f,'float'); return; }
-  if(f.st==='float'){ f.dir=dx<0?-1:1; let lado=f.px<p.x?-1:1; if(p.x+lado*4<f.a+0.5||p.x+lado*4>f.b+0.5) lado=-lado;
+  if(f.st==='wait'){ f.py=hi+Math.sin(f.t*0.05)*0.2; lvBrMira(f,dx); if(p.x>f.a-1){ lvBrujoGo(f,'intro'); sfx('wave'); lvSay('Un brujo de la Mayoría te corta el paso. ¡Devuélvele la mala luz con la espada!',210); } return; }
+  if(f.st==='intro'){ lvBrMira(f,dx); f.py+=(hi-0.5-f.py)*0.04; if(f.k>75) lvBrujoGo(f,'float'); return; }
+  if(f.st==='float'){ lvBrMira(f,dx); let lado=f.px<p.x-1.5?-1:(f.px>p.x+1.5?1:(f.lado||1)); if(p.x+lado*4<f.a+0.5||p.x+lado*4>f.b+0.5) lado=-lado; f.lado=lado;
     f.px+=lvCl((cl(p.x+lado*4.2)-f.px)*0.06,-0.13,0.13); f.py+=(hi+Math.sin(f.t*0.09)*0.2-f.py)*0.08;
     if(f.k>30*r){ const ronda=BR_RONDA[fase], a=ronda[f.n++%ronda.length]; lvBrujoGo(f,a);
       if(a==='sweep'){ f.tx=p.x<(f.a+f.b)/2+0.5?f.b+0.5:f.a+0.5; f.ex=f.tx>p.x?f.a+0.5:f.b+0.5; } } }
-  else if(f.st==='cast'){ if(f.k<30) f.dir=dx<0?-1:1; f.py+=(hi-f.py)*0.07; if(f.k===8) sfx('tink');
+  else if(f.st==='cast'){ if(f.k<30) lvBrMira(f,dx); f.py+=(hi-f.py)*0.07; if(f.k===8) sfx('tink');
     if(f.k===32||(fase>1&&f.k===54)){ const bx=f.px+f.dir*1.2, by=f.py-1.6, ang=Math.atan2(p.y-0.7-by,p.x-bx); for(const d of (fase>1?[-0.5,-0.25,0,0.25,0.5]:[-0.3,0,0.3])) lvBola(bx,by,ang+d,0.1+fase*0.008); sfx('wave'); }
     if(f.k>(fase>1?74:54)) lvBrujoGo(f,'float'); }
-  else if(f.st==='ring'){ f.dir=dx<0?-1:1; f.py+=(G-2.6-f.py)*0.07; if(f.k===2) sfx('tink');
+  else if(f.st==='ring'){ if(f.k<30) lvBrMira(f,dx); f.py+=(G-2.6-f.py)*0.07; if(f.k===2) sfx('tink');
     if(f.k===36||(fase>2&&f.k===58)){ const hueco=Math.atan2(p.y-0.7-(f.py-1.6),p.x-f.px)+(f.k===36?0.55:-0.55); for(let q=0;q<12;q++){ const a=q*Math.PI/6+(f.k===58?0.26:0); if(Math.abs(Math.atan2(Math.sin(a-hueco),Math.cos(a-hueco)))<0.45) continue; lvBola(f.px,f.py-1.6,a,0.075); } shake=8; sfx('wave'); }
     if(f.k>(fase>2?84:64)) lvBrujoGo(f,'float'); }
-  else if(f.st==='blink'){ if(f.k===1){ sfx('dash'); lvHumo(f.px,f.py-1.1,16); }
-    if(f.k===16){ let x=p.x-p.face*3.2; if(x<f.a+0.5||x>f.b+0.5) x=p.x+p.face*3.2; f.px=cl(x); f.py=hi; f.dir=p.x<f.px?-1:1; lvHumo(f.px,f.py-1.1,16); sfx('tink'); }
-    if(f.k>30){ lvBrujoGo(f,'cast'); f.k=14; } }
+  else if(f.st==='blink'){ if(f.k===1){ sfx('dash'); let x=p.x-p.face*3.2; if(x<f.a+0.5||x>f.b+0.5) x=p.x+p.face*3.2; f.tx=cl(x); }
+    lvBrViaje(f,f.k,f.tx,hi,10,24,34);
+    if(f.k>=34){ f.dir=p.x<f.px?-1:1; f.giro=30; lvBrujoGo(f,'cast'); f.k=14; } }
   else if(f.st==='dive'){ const prep=Math.round(36*r);
     if(f.k<=prep){ f.dir=dx<0?-1:1; f.py+=(G-3.6-f.py)*0.11; f.tx=cl(p.x); if(f.k===1) sfx('tink'); if(f.k===prep){ f.sx=f.px; f.sy=f.py; sfx('dash'); } }
     else { const q=Math.min(1,(f.k-prep)/19); f.dir=f.tx<f.sx?-1:1; f.px=f.sx+(f.tx-f.sx)*q; f.py=f.sy+(G-f.sy)*q*q;
       if(q>=1){ shake=12; sfx('crit'); lvPolvo(f.px,G,16); lvHumo(f.px,G-0.2,10); if(fase>1) for(const s of [-1,1]) lvBola(f.px+s*0.7,G-0.32,s>0?0:Math.PI,0.095,{onda:true}); lvBrujoGo(f,'stun'); } } }
   else if(f.st==='stun'){ f.py+=(G-f.py)*0.25; if(f.k>[0,82,70,60][fase]) lvBrujoGo(f,'getup'); }
   else if(f.st==='getup'){ f.py+=(G-f.py)*0.2; if(f.k>26){ lvBrujoGo(f,'hide'); f.tx=p.x<(f.a+f.b)/2+0.5?f.b-0.5:f.a+1.5; sfx('dash'); lvHumo(f.px,f.py-0.8,12); } }
-  else if(f.st==='hide'){ f.px+=(f.tx-f.px)*0.08; f.py+=(hi-0.4-f.py)*0.08; if(f.k>34) lvBrujoGo(f,'float'); }
-  else if(f.st==='sweep'){ const prep=Math.round(40*r);
-    if(f.k<=prep){ f.px+=(f.tx-f.px)*0.13; f.py+=(G-0.15-f.py)*0.13; f.dir=f.ex<f.tx?-1:1; if(f.k===prep){ f.px=f.tx; f.py=G-0.15; sfx('dash'); } }
+  else if(f.st==='hide'){ lvBrViaje(f,f.k,f.tx,hi,10,26,36); if(f.k>=36){ f.dir=p.x<f.px?-1:1; f.giro=30; lvBrujoGo(f,'float'); } }
+  else if(f.st==='sweep'){ const prep=Math.round(BR_SW*r);
+    if(f.k<=prep){ const t1=Math.round(prep*0.2), t2=Math.round(prep*0.55); if(f.k>t1) f.dir=f.ex<f.tx?-1:1; lvBrViaje(f,f.k,f.tx,G-0.15,t1,t2,Math.round(prep*0.8)); if(f.k===prep) sfx('dash'); }
     else { const v=0.17+fase*0.012; f.px+=f.dir*v; if(f.k%4===0) lvPolvo(f.px,G,3); if((f.ex-f.px)*f.dir<=0){ f.px=f.ex; lvBrujoGo(f,'tired'); f.dur=34; } } }
-  else if(f.st==='rain'){ f.dir=dx<0?-1:1; f.py+=(G-3-f.py)*0.07; if(f.k===2) sfx('wave');
+  else if(f.st==='rain'){ if(f.k<20) lvBrMira(f,dx); f.py+=(G-3-f.py)*0.07; if(f.k===2) sfx('wave');
     if(f.k===22){ const xs=[0,-2.1,2.1,-4.2,4.2,-1,3.1,-3.1]; for(let q=0;q<(fase>2?8:6);q++){ const x=cl(p.x+xs[q]); lvBola(x,G-8.5,Math.PI/2,0.19,{wait:26+q*9,lluvia:true,piso:G}); } }
     if(f.k>(fase>2?118:100)){ lvBrujoGo(f,'tired'); f.dur=55; } }
-  else if(f.st==='storm'){ f.dir=dx<0?-1:1; f.px+=lvCl(((f.a+f.b)/2+0.5-f.px)*0.05,-0.12,0.12); f.py+=(G-3.4+Math.sin(f.t*0.07)*0.15-f.py)*0.07;
+  else if(f.st==='storm'){ if(f.k<40) lvBrMira(f,dx); f.px+=lvCl(((f.a+f.b)/2+0.5-f.px)*0.05,-0.12,0.12); f.py+=(G-2.9+Math.sin(f.t*0.07)*0.15-f.py)*0.07;
     if(f.k===1) lvTempStart(fase);
+    if(p.x<f.a-1){ LV.temp=null; lvBrujoGo(f,'float'); } else if(lvTempStep(p)){ lvBrujoGo(f,'tired'); f.dur=70; } }
+  else if(f.st==='barrido'){ if(f.k<40) lvBrMira(f,dx); f.px+=lvCl(((f.a+f.b)/2+0.5-f.px)*0.05,-0.12,0.12); f.py+=(G-2.9+Math.sin(f.t*0.07)*0.15-f.py)*0.07;
+    if(f.k===1) lvBarridoStart(f,fase);
     if(p.x<f.a-1){ LV.temp=null; lvBrujoGo(f,'float'); } else if(lvTempStep(p)){ lvBrujoGo(f,'tired'); f.dur=70; } }
   else if(f.st==='tired'){ f.py+=(G-f.py)*0.09; if(f.k>f.dur) lvBrujoGo(f,'float'); } }
 
 // ---------- dibujo ----------
 function lvBrujoCuadro(f){ const s=f.st, k=f.k, t=f.t;
-  if(s==='wait'||s==='float'||s==='hide') return Math.floor(t/5)%6;
+  if(s==='wait'||s==='float'||s==='hide') return Math.floor(t/7)%6;
   if(s==='intro') return Math.floor(k/4)%6;
-  if(s==='blink') return k<16?6:11;
+  if(s==='blink') return k<17?6:11;
   if(s==='cast'){ const v=k>48&&lvBrFase(f)>1?k-22:k; return v<10?6:(v<24?7:(v<32?8:(v<38?9:(v<46?10:11)))); }
-  if(s==='ring') return k<36?6+(Math.floor(k/5)&1):(k<46?8:(k<58?11:6+(Math.floor(k/5)&1)));
+  if(s==='ring') return k<18?6:(k<36?7:(k<46?8:(k<58?11:7)));
   if(s==='rain') return k<22?6:7+0*k;
-  if(s==='storm'){ const t=LV.temp; return t&&t.w>=t.aviso&&t.w<t.aviso+16?9:7+(Math.floor(k/7)&1); }
+  if(s==='barrido') return LV.temp&&LV.temp.k-LV.temp.ult<10?9:7;
+  if(s==='storm'){ const t=LV.temp; return t&&t.w>=t.aviso&&t.w<t.aviso+16?9:7; }
   if(s==='dive'){ const prep=Math.round(36*[1,1,0.82,0.7][lvBrFase(f)]); return k<=prep?12:(k<prep+7?13:14); }
-  if(s==='sweep') return k<=Math.round(40*[1,1,0.82,0.7][lvBrFase(f)])?12:13+(Math.floor(k/4)&1)*-1;
+  if(s==='sweep') return k<=Math.round(BR_SW*[1,1,0.82,0.7][lvBrFase(f)])?12:13;
   if(s==='stun') return k<14?15:(Math.floor(k/22)%3===2?16:15);
   if(s==='getup') return k<13?16:17;
   if(s==='tired') return 17;
@@ -2447,28 +2491,30 @@ function lvBrujoCuadro(f){ const s=f.st, k=f.k, t=f.t;
 function lvDrawBrujo(f,X,Y,T){ const x=X(f.px), y=Y(f.py), s=f.st, k=f.k, G=f.y0, fase=lvBrFase(f), i=lvBrujoCuadro(f), a=BR_ANCLA[i];
   const suelo=s==='stun'||s==='getup'||s==='tired'&&Math.abs(f.py-G)<0.3, r=[1,1,0.82,0.7][fase];
   // sombra y avisos en el piso
-  if(s!=='blink'){ const h=Math.max(0,G-f.py); ctx.fillStyle='rgba(0,0,0,'+Math.max(0.1,0.36-h*0.07)+')'; ctx.beginPath(); ctx.ellipse(x,Y(G)+1,T*0.85*Math.max(0.45,1-h*0.14),T*0.14,0,0,7); ctx.fill(); }
+  if(!(f.esc<0.3)){ const h=Math.max(0,G-f.py); ctx.fillStyle='rgba(0,0,0,'+Math.max(0.1,0.36-h*0.07)+')'; ctx.beginPath(); ctx.ellipse(x,Y(G)+1,T*0.85*Math.max(0.45,1-h*0.14),T*0.14,0,0,7); ctx.fill(); }
   ctx.save(); ctx.lineWidth=3; ctx.strokeStyle='rgba(225,255,110,0.9)';
   if(s==='dive'&&k<=36*r){ const q=k/(36*r), px=X(f.tx), py=Y(G); ctx.beginPath(); ctx.ellipse(px,py,T*(1.8-q*1.1),T*(0.36-q*0.2),0,0,7); ctx.stroke(); ctx.setLineDash([8,8]); ctx.beginPath(); ctx.moveTo(x,y-T); ctx.lineTo(px,py); ctx.stroke(); ctx.setLineDash([]); }
-  if(s==='sweep'&&k<=40*r){ const d=f.ex<f.tx?-1:1, yy=Y(G)-T*0.5; for(let q=1;q<9;q++){ const cx=X(f.tx+(f.ex-f.tx)*q/9), al=(Math.floor(k/5)+9-q)%3===0?1:0.4; ctx.strokeStyle='rgba(255,190,70,'+al+')'; ctx.beginPath(); ctx.moveTo(cx-d*T*0.22,yy-T*0.3); ctx.lineTo(cx+d*T*0.12,yy); ctx.lineTo(cx-d*T*0.22,yy+T*0.3); ctx.stroke(); } }
+  if(s==='sweep'&&k<=BR_SW*r){ const d=f.ex<f.tx?-1:1, yy=Y(G)-T*0.5; for(let q=1;q<9;q++){ const cx=X(f.tx+(f.ex-f.tx)*q/9), al=(Math.floor(k/5)+9-q)%3===0?1:0.4; ctx.strokeStyle='rgba(255,190,70,'+al+')'; ctx.beginPath(); ctx.moveTo(cx-d*T*0.22,yy-T*0.3); ctx.lineTo(cx+d*T*0.12,yy); ctx.lineTo(cx-d*T*0.22,yy+T*0.3); ctx.stroke(); } }
   ctx.restore();
   // aura
-  if(!suelo) glowDot(x,y-T*1.7,T*(1.4+0.14*Math.sin(time*0.11)+(fase-1)*0.18)+(s==='cast'||s==='ring'||s==='rain'||s==='storm'?T*Math.min(k,40)*0.004:0),fase===3?'255,190,60':'170,255,90');
+  if(!suelo) glowDot(x,y-T*1.7,T*(1.4+0.14*Math.sin(time*0.11)+(fase-1)*0.18)+(s==='cast'||s==='ring'||s==='rain'||s==='storm'||s==='barrido'?T*Math.min(k,40)*0.004:0),fase===3?'255,190,60':'170,255,90');
   if(s==='ring'&&k<36) for(let q=0;q<10;q++){ const an=q*0.628+k*0.09, d=T*(2.6-k*0.055); glowDot(x+Math.cos(an)*d,y-T*1.7+Math.sin(an)*d*0.8,T*0.2,'220,255,140'); }
   // cuerpo
   let sx=1, sy=1, ang=0;
-  if(s==='blink'){ const q=k<16?1-k/16:Math.min(1,(k-16)/10); sx=Math.max(0.02,q); sy=1+(1-q)*0.6; }
-  else if(s==='stun'&&k<10){ sx=1+0.22*(1-k/10); sy=1-0.24*(1-k/10); }
-  else if(s==='sweep'&&k>40*r){ sx=1.14; sy=0.9; }
+  if(s==='stun'&&k<10){ sx=1+0.22*(1-k/10); sy=1-0.24*(1-k/10); }
+  else if(s==='sweep'&&k>BR_SW*r){ sx=1.14; sy=0.9; }
   else if(s==='dive'&&k>36*r) ang=0.3;
-  else if(s==='float') ang=Math.sin(f.t*0.09)*0.05;
   else if(s==='tired'){ sy=1-0.035*Math.abs(Math.sin(k*0.14)); }
   const bob=(s==='float'||s==='wait'||s==='intro')?Math.sin(time*0.08)*T*0.09:0, im=lvim('brujob',i), q=T*0.0118;
-  ctx.save(); ctx.translate(x+(s==='intro'?Math.sin(k*0.9)*T*0.05:0),y+bob); ctx.scale(f.dir||1,1);
+  const esc=f.esc===undefined?1:f.esc;
+  if(esc<1){ const n=1-Math.max(0,esc); glowDot(x,y-T*1.6,T*(0.5+0.7*n),'170,255,90'); glowDot(x,y-T*1.6,T*(0.2+0.3*n),'250,255,210'); for(let q=0;q<5;q++){ const an=time*0.25+q*1.256; glowDot(x+Math.cos(an)*T*0.7*n,y-T*1.6+Math.sin(an)*T*0.45*n,T*0.14,'220,255,140'); } }
+  ctx.save(); ctx.translate(x,y+bob);
+  if(esc!==1){ ctx.translate(0,-T*1.6); ctx.scale(esc,esc); ctx.translate(0,T*1.6); }
+  ctx.scale(f.dir||1,1);
   if(ang){ ctx.translate(0,-T); ctx.rotate(ang); ctx.translate(0,T); }
   ctx.scale(sx,sy);
   if(f.flash>0&&(f.flash>>1)%2){ ctx.shadowColor='#fff'; ctx.shadowBlur=22; }
-  if(f.st==='hide'){ const old=lvim('brujo',3); if(old){ const h=T*3.4/old.naturalHeight; ctx.drawImage(old,-old.naturalWidth*h/2,-old.naturalHeight*h,old.naturalWidth*h,old.naturalHeight*h); } }
+  if(esc<=0.02){ /* va hecho luz */ }
   else if(im) ctx.drawImage(im,-a[0]*q,-a[1]*q,im.naturalWidth*q,im.naturalHeight*q);
   else lvBox(-T*0.5,-T*2,T,T*2,'#3b2a18');
   ctx.restore();
@@ -2559,6 +2605,7 @@ const SFX_EXTRA={
   laugh:()=>{ [0,0.13,0.26,0.39].forEach((d,i)=>tone(260-i*22,190-i*18,0.1,0.2,'sawtooth',d)); },
   spell:()=>{ tone(300,900,0.35,0.13,'triangle'); tone(452,1350,0.35,0.09,'sine',0.05); },
   splash:()=>{ noise(2600,300,0.45,0.5); noise(700,150,0.5,0.3,'lowpass'); },
+  zap:()=>{ noise(4200,500,0.13,0.55,'lowpass'); tone(150,45,0.2,0.4,'sine'); },
   click:()=>tone(520,780,0.07,0.18,'triangle') };
 addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('button.btn')) sfx('click'); });
 
