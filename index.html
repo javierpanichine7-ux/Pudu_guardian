@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>El Pudú Guardián — El Pacto del Trauco</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; background:#0a1418; overflow:hidden; font-family:'Trebuchet MS',system-ui,sans-serif; }
+  #wrap { position:relative; width:100vw; height:100vh; }
+  canvas { display:block; background:#0d1f24; width:100vw; height:100vh; touch-action:none; }
+  #hud { position:absolute; inset:0; pointer-events:none; }
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(8,16,20,0.84); text-align:center; padding:20px; pointer-events:auto; overflow-y:auto; }
+  .overlay h1 { color:#f3efe0; font-size:clamp(24px,5vw,44px); margin-bottom:10px; text-shadow:0 2px 10px #000; letter-spacing:1px; }
+  .overlay h2 { color:#9fd49a; font-size:clamp(16px,3.2vw,24px); margin-bottom:22px; font-weight:normal; }
+  .overlay p { color:#cfc9b6; font-size:clamp(13px,2.6vw,17px); line-height:1.7; max-width:560px; margin-bottom:10px; }
+  .overlay .keys { color:#e7b84a; font-weight:bold; }
+  .btn { pointer-events:auto; margin-top:22px; background:#3b6d2f; color:#f3efe0; border:2px solid #6aa33f;
+    padding:14px 34px; font-size:clamp(16px,3.2vw,20px); border-radius:12px; cursor:pointer; font-weight:bold;
+    box-shadow:0 4px 0 #244a1c, 0 8px 20px rgba(0,0,0,.5); transition:transform .08s; }
+  .btn:active { transform:translateY(3px); box-shadow:0 1px 0 #244a1c; }
+  .hidden { display:none !important; }
+  #loading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#9fd49a; font-size:18px; background:#0d1f24; }
+  #touch { position:absolute; inset:0; pointer-events:none; }
+  .tbtn { position:absolute; pointer-events:auto; border-radius:50%; touch-action:none; -webkit-tap-highlight-color:transparent;
+    border:2px solid rgba(255,255,255,0.45); box-shadow:0 4px 12px rgba(0,0,0,0.35), inset 0 2px 8px rgba(255,255,255,0.18);
+    display:flex; align-items:center; justify-content:center; user-select:none; -webkit-user-select:none; transition:transform .07s, filter .07s; }
+  .tbtn svg { width:52%; height:52%; fill:#fff; opacity:.95; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); pointer-events:none; }
+  .tbtn.on { transform:scale(.9); filter:brightness(1.45); }
+  #t-atk  { right:max(22px,env(safe-area-inset-right)); bottom:44px; width:100px; height:100px; background:radial-gradient(circle at 35% 30%,rgba(255,214,110,.78),rgba(150,98,30,.55)); }
+  #t-dash { right:138px; bottom:26px; width:70px; height:70px; background:radial-gradient(circle at 35% 30%,rgba(150,214,245,.7),rgba(40,86,125,.55)); }
+  #t-wave { right:30px; bottom:164px; width:66px; height:66px; background:radial-gradient(circle at 35% 30%,rgba(200,240,110,.7),rgba(80,115,30,.55)); }
+  #t-heal { right:220px; bottom:22px; width:50px; height:50px; background:radial-gradient(circle at 35% 30%,rgba(140,235,190,.65),rgba(35,105,80,.5)); }
+  #t-sand { right:126px; bottom:128px; width:50px; height:50px; background:radial-gradient(circle at 35% 30%,rgba(245,222,150,.7),rgba(130,105,45,.5)); }
+  #stickZone { position:absolute; left:0; bottom:0; width:42%; height:68%; pointer-events:auto; touch-action:none; }
+  #stick { position:absolute; left:34px; bottom:30px; width:128px; height:128px; border-radius:50%; pointer-events:none; opacity:.6;
+    background:radial-gradient(circle,rgba(255,255,255,.06) 40%,rgba(255,255,255,.2) 100%); border:2px solid rgba(255,255,255,.4); }
+  #stick.on { opacity:.95; }
+  #knob { position:absolute; left:35px; top:35px; width:58px; height:58px; border-radius:50%; border:2px solid rgba(255,255,255,.7);
+    background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.85),rgba(180,200,185,.55)); box-shadow:0 4px 10px rgba(0,0,0,.45); }
+  #statList { width:min(560px,100%); }
+  .stat { display:flex; align-items:center; justify-content:space-between; gap:12px; text-align:left; color:#e6e1cf; background:rgba(255,255,255,0.07); border-radius:10px; padding:8px 14px; margin-bottom:6px; font-size:14px; }
+  .stat small { color:#b9c4ae; } .stat .pips { color:#ffe58a; letter-spacing:2px; }
+  .stat button { flex:0 0 40px; height:40px; border-radius:8px; border:2px solid #6aa33f; background:#3b6d2f; color:#fff; font-size:22px; cursor:pointer; }
+  .stat button:disabled { opacity:.3; cursor:default; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  #mapList { width:min(420px,92%); }
+  .statsBtn { margin-top:12px; background:#5a4a24; border-color:#b8993f; }
+  .menu { display:flex; flex-direction:column; align-items:stretch; width:min(280px,80%); }
+  .menu .btn { margin-top:10px; }
+  .hero { display:flex; align-items:center; justify-content:center; gap:16px; margin-bottom:8px; }
+  .hero img { height:96px; width:auto; } .hero p { margin:0 0 6px; }
+  .xpbar { width:200px; height:10px; background:#163a2a; border:1px solid #bfe8cf; border-radius:6px; overflow:hidden; } #xpFill { height:100%; background:#8af0b4; }
+  .pm { display:flex; gap:6px; } .pm button { width:40px; }
+  #statsScreen { justify-content:flex-start; }
+  #statsScreen .btn { margin-top:10px; padding:10px 18px; font-size:15px; }
+  @media (max-height:470px){ .menu{ flex-direction:row; flex-wrap:wrap; justify-content:center; width:100%; gap:8px; } .menu .btn{ margin-top:4px; } .hero img{ height:52px; } .hero p{ font-size:11px; }
+    .stat{ padding:3px 10px; margin-bottom:3px; font-size:12px; } .stat button{ flex-basis:32px; height:32px; font-size:18px; } #statsScreen .btn{ padding:6px 12px; font-size:13px; }
+    .overlay{ justify-content:flex-start; padding:12px 16px; }
+    .overlay h1{ font-size:21px; margin-bottom:4px; }
+    .overlay h2{ font-size:13px; margin-bottom:8px; }
+    .overlay p{ font-size:11px; line-height:1.4; margin-bottom:6px; max-width:640px; }
+    .btn{ margin-top:10px; padding:11px 28px; font-size:16px; }
+  }
+  @media (hover:hover) and (pointer:fine){ #touch{ display:none; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="960" height="540"></canvas>
+  <div id="hud">
+    <div id="touch">
+      <div id="stickZone"><div id="stick"><div id="knob"></div></div></div>
+      <div class="tbtn" id="t-atk" aria-label="Espada"><svg viewBox="0 0 24 24"><path d="M19 3h2v2L10 16l-2-2zM6 13l5 5-1.5 1.5-1.5-1-3 3-2-2 3-3-1-1.5z"/></svg></div>
+      <div class="tbtn" id="t-dash" aria-label="Dash"><svg viewBox="0 0 24 24"><path d="M13 4l8 8-8 8v-5H8V9h5zM2 8h5v2H2zm0 6h5v2H2z"/></svg></div>
+      <div class="tbtn" id="t-heal" aria-label="Curar"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg></div>
+      <div class="tbtn" id="t-wave" aria-label="Hojas"><svg viewBox="0 0 24 24"><path d="M4 20C3 11 9 4 21 3c0 11-7 18-15 16l-1 2zm3-4c3-4 6-6 9-8-4 1-8 4-9 8z"/></svg></div>
+      <div class="tbtn" id="t-sand" aria-label="Arena"><svg viewBox="0 0 24 24"><path d="M6 2h12v3c0 3-3 5-4 7 1 2 4 4 4 7v3H6v-3c0-3 3-5 4-7-1-2-4-4-4-7z"/></svg></div>
+    </div>
+    <div id="loading">Cargando el bosque…</div>
+    <div class="overlay hidden" id="startScreen">
+      <h1>El Pudú Guardián</h1>
+      <h2>El Pacto del Trauco</h2>
+      <p>El bosque de Chiloé se seca. No vienes a matar al <b>Trauco</b>: vienes a <b>aplacarlo</b>.</p>
+      <div class="menu">
+        <button class="btn" id="startBtn">Jugar</button>
+        <button class="btn statsBtn" id="mapBtn">Etapas</button>
+        <button class="btn hidden" id="restartBtn">Empezar de nuevo</button>
+        <button class="btn statsBtn" id="stats1">Mi pudú</button>
+        <button class="btn statsBtn" id="howBtn">Cómo jugar</button>
+      </div>
+    </div>
+    <div class="overlay hidden" id="mapScreen">
+      <h2>El camino hasta el Trauco</h2>
+      <div class="menu" id="mapList"></div>
+      <button class="btn statsBtn" id="mapOk">Volver</button>
+    </div>
+    <div class="overlay hidden" id="howScreen">
+      <h2>Cómo jugar</h2>
+      <p><b>Etapas:</b> golpea palancas y tótems, lee los letreros <b>?</b>, sube enredaderas y sogas (mantén <span class="keys">↑</span>), rebota en setas y enciende fogatas para no empezar de cero.</p>
+      <p>En el celular: mueve con la rueda y <b>empújala hacia arriba para saltar</b> (dos veces = doble salto). Las <b>hojas</b> salen hacia donde apunta la rueda; o arrastra el botón de la hoja y suéltalo para apuntar sin moverte.</p>
+      <p>Mover <span class="keys">← →</span> · saltar <span class="keys">ESPACIO</span> · espada <span class="keys">J</span> · dash <span class="keys">K</span> · hojas <span class="keys">I</span> · curar <span class="keys">L</span> · <b>arena <span class="keys">O</span></b></p>
+      <p>Junta la <b style="color:#f2dc9a">arena brillante</b> y lánzasela: se quedará contando los granos. Acércate y mantén <span class="keys">O</span> para <b style="color:#7fd3a0">renovar el pacto</b>. Si lo golpeas, sale del trance.</p>
+      <p>Con la espada, pégale cuando brille. Los números muestran cuánto sube la barra: blanco la espada, azul las hojas, morado el hacha, dorado el pacto y naranja los <b>críticos</b>. Sonido: <span class="keys">M</span> o 🔊.</p>
+      <button class="btn" id="howOk">Volver</button>
+    </div>
+    <div class="overlay hidden" id="statsScreen">
+      <h2 style="margin-bottom:8px">Mi pudú</h2>
+      <div class="hero"><img id="puduImg" alt="El pudú guardián"><div><p id="lvlText"></p><div class="xpbar"><div id="xpFill"></div></div></div></div>
+      <div id="statList"></div>
+      <div><button class="btn" id="statsOk">Volver</button> <button class="btn statsBtn" id="statsReset">Quitar puntos</button> <button class="btn statsBtn" id="eraseBtn">Borrar progreso</button></div>
+    </div>
+    <div class="overlay hidden" id="endScreen">
+      <h1 id="endTitle"></h1>
+      <p id="endText"></p>
+      <button class="btn" id="againBtn">Jugar de nuevo</button>
+      <button class="btn statsBtn" id="stats2">Mi pudú</button>
+      <button class="btn statsBtn" id="menuBtn2">Menú principal</button>
+    </div>
+  </div>
+</div>
+<script src="datos1.js?v=99069957"></script>
+<script src="datos2.js?v=79ebf2c6"></script>
+<script src="datos3.js?v=6fafc525"></script>
+<script src="juego.js?v=1893c4f4"></script>
+</body>
+</html>
