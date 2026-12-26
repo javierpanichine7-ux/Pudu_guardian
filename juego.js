@@ -66,14 +66,13 @@ function sfx(k){ if(!AC||muted) return;
   else if(k==='alert'){ tone(990,990,0.08,0.2,'square'); tone(1320,1320,0.1,0.2,'square',0.09); }
   else if(k==='stun'){ tone(160,40,0.5,0.8,'triangle'); noise(3000,200,0.4,0.5); }
   else if(k==='win') [523,659,784,1047].forEach((f,i)=>tone(f,f,0.6,0.3,'triangle',i*0.16));
-  else if(k==='lose') [392,330,262,196].forEach((f,i)=>tone(f,f,0.55,0.3,'sine',i*0.2)); }
+  else if(k==='lose') [392,330,262,196].forEach((f,i)=>tone(f,f,0.55,0.3,'sine',i*0.2));
+  else if(SFX_EXTRA[k]) SFX_EXTRA[k](); }
 function audioTick(){ if(!AC) return;
   const a=flyers[0]; let v=0;
   if(a&&state==='play'){ const d=Math.hypot(a.x-player.x,a.y-player.y)/view.dw, near=Math.max(0,1-d*1.8); v=0.03+0.16*near; hum.o.frequency.setTargetAtTime(90+240*near,AC.currentTime,0.05); }
   hum.g.gain.setTargetAtTime(muted?0:v,AC.currentTime,0.05);
-  if(state==='play'&&!muted&&AC.currentTime>=nextNote){ // música suave de bosque
-    const seq=[220,262,330,392,330,294,262,196], f=seq[noteI%seq.length]; tone(f,f,1.3,0.07,'sine'); if(noteI%4===0) tone(f/2,f/2,2.6,0.09,'triangle');
-    if(Math.random()<0.15) tone(2200,3100,0.09,0.035,'sine',0.3); noteI++; nextNote=AC.currentTime+0.62; } }
+  musicTick(); }
 function toggleMute(){ muted=!muted; if(master) master.gain.value=muted?0:0.55; muteBtn.textContent=muted?'🔇':'🔊'; }
 const muteBtn=document.createElement('button'); muteBtn.textContent='🔊'; muteBtn.setAttribute('aria-label','Sonido');
 muteBtn.style.cssText='position:fixed;top:10px;right:10px;z-index:20;font-size:20px;background:rgba(0,0,0,.4);border:0;border-radius:8px;padding:4px 8px;cursor:pointer';
@@ -170,22 +169,23 @@ function aimVec(face,onGround,touch){ let x=0,y=0;
   if(onGround&&y>0){ y=0; x=x?Math.sign(x):face; }
   return [x,y]; }
 const moveMag=()=>stickX?Math.abs(stickX):1;
-(()=>{ const zone=document.getElementById('stickZone'), base=document.getElementById('stick'), knob=document.getElementById('knob'), R=52;
+const AIRE=1.28;   // en el aire se avanza más rápido y a fondo hacia donde apunte la rueda
+(()=>{ const zone=document.getElementById('stickZone'), base=document.getElementById('stick'), knob=document.getElementById('knob'), R=44;
   let id=null, ox=0, oy=0, up=false, bajo=0, alto=0;
   const set=(k,v)=>{ keys[k]=v; };
   function move(e){ let dx=e.clientX-ox, dy=e.clientY-oy; const d=Math.hypot(dx,dy);
     if(d>R){ ox+=dx*(d-R)/d; oy+=dy*(d-R)/d; dx*=R/d; dy*=R/d; place(); }           // el aro sigue al pulgar
     knob.style.transform='translate('+dx+'px,'+dy+'px)';
     const nx=dx/R, ny=dy/R, ax=Math.abs(nx); stickV=[nx,ny];
-    stickX=ax>0.2?Math.sign(nx)*Math.min(1,0.35+(ax-0.2)/0.55*0.65):0;
+    stickX=ax>0.15?Math.sign(nx)*Math.min(1,0.4+(ax-0.15)/0.5*0.6):0;
     set('arrowright',stickX>0); set('arrowleft',stickX<0); set('arrowup',ny<-0.6); set('arrowdown',ny>0.65);
     // empujar la rueda hacia arriba = saltar (mantener = salto alto; soltar y volver a subir = doble salto)
     const y=e.clientY;
-    if(!up){ bajo=Math.max(bajo,y); if(ny<-0.36||(bajo-y>13&&ny<-0.08)){ up=true; alto=y; jumpKey='touch'; jumpPress(); } }
-    else { alto=Math.min(alto,y); if(ny>-0.2||y-alto>16){ up=false; bajo=y; jumpRelease(); } } }
+    if(!up){ bajo=Math.max(bajo,y); if((ny<-0.36&&bajo-y>8)||(bajo-y>13&&ny<-0.08)){ up=true; alto=y; jumpKey='touch'; jumpPress(); } }
+    else { alto=Math.min(alto,y); if(ny>-0.2||y-alto>16){ up=false; bajo=y; if(ny>0.35) jumpRelease(); else jumpKey=null; } } }   // girar la rueda no corta el salto; tirarla hacia abajo sí
   function place(){ const r=zone.getBoundingClientRect(); base.style.left=(ox-r.left-64)+'px'; base.style.bottom=(r.bottom-oy-64)+'px'; }
   function end(e){ if(e&&e.pointerId!==id) return; id=null; stickX=0; stickV=[0,0]; ['arrowright','arrowleft','arrowup','arrowdown'].forEach(k=>set(k,false));
-    if(up){ up=false; jumpRelease(); } knob.style.transform=''; base.classList.remove('on'); base.style.left=''; base.style.bottom=''; }
+    if(up){ up=false; jumpKey=null; } knob.style.transform=''; base.classList.remove('on'); base.style.left=''; base.style.bottom=''; }
   zone.addEventListener('pointerdown',e=>{ e.preventDefault(); if(id!==null) return; id=e.pointerId; zone.setPointerCapture(id); ox=e.clientX; oy=e.clientY; bajo=e.clientY; base.classList.add('on'); place(); move(e); });
   zone.addEventListener('pointermove',e=>{ if(e.pointerId===id) move(e); });
   zone.addEventListener('pointerup',end); zone.addEventListener('pointercancel',end); zone.addEventListener('lostpointercapture',end);
@@ -265,7 +265,7 @@ function reset(){
 }
 function doJump(){ if(inLevel()) return false; const released=jumpKey===null;
   if(player.onGround||player.coyote>0){ sfx('jump'); player.vy=-JUMPV; player.onGround=false; player.coyote=0; player.jumps=1; }
-  else if(player.jumps<2){ sfx('jump'); player.vy=-JUMPV*0.9; player.jumps=2; spawnPuff(player.x,player.y); }
+  else if(player.jumps<2){ sfx('jump2'); player.vy=-JUMPV*0.9; player.jumps=2; spawnPuff(player.x,player.y); }
   else return false;
   player.jumpAge=0; player.jumpCut=released; return true; }
 function jumpPress(){ if(inLevel()) return lvPress('jump'); if(state!=='play'||player.healing) return; if(!doJump()) buf.jump=BUF; }
@@ -413,8 +413,8 @@ function updatePlayer(){
     if(keys['arrowleft']||keys['a']) dir=-1;
     if(keys['arrowright']||keys['d']) dir=1;
   }
-  const targ=dir*moveMag()*PSPD*((player.attacking||player.casting)&&player.onGround?0.7:1);
-  player.vx += (targ-player.vx)*0.35;
+  const aire=!player.onGround, targ=dir*(aire?AIRE:moveMag())*PSPD*((player.attacking||player.casting)&&player.onGround?0.7:1);
+  player.vx += (targ-player.vx)*(aire?0.6:0.35);
   if(Math.abs(player.vx)<0.15) player.vx=0;
   player.x += player.vx;
   let moving = Math.abs(player.vx)>0.6;
@@ -1343,7 +1343,8 @@ function fogBand(mood,yf,hf,speed,alpha,scroll){ const im=softBlob(MOOD[mood].fo
 // ---------- fondo en capas ----------
 function lvBackdrop(T){ const m=LV.m, mood=LV.def.back, cx=LV.cam.x, cy=LV.cam.y, vw=view.dw/T, vh=view.dh/T, tall=m.h>vh*1.5;
   const bg=LVBG[mood]&&LVBG[mood].complete&&LVBG[mood].naturalWidth?LVBG[mood]:BG, qx=m.w>vw?cx/(m.w-vw):0, qy=m.h>vh?cy/(m.h-vh):0, z=1.05+0.012*Math.sin(time*0.004);
-  if(bg.naturalWidth){ if(bg.naturalHeight>bg.naturalWidth){ const bw=view.dw*z, bh=bw*bg.naturalHeight/bg.naturalWidth; ctx.drawImage(bg,view.ox-(bw-view.dw)/2,view.oy-(bh-view.dh)*qy,bw,bh); }
+  if(bg.naturalWidth){ if(bg.naturalHeight>bg.naturalWidth){ const bw=view.dw*z, bh=bw*bg.naturalHeight/bg.naturalWidth; /* en los mapas bajos (pocas casillas de alto) el fondo vertical casi no se mueve al saltar */
+      const sobra=bh-view.dh, yb=tall?sobra*qy:Math.max(0,Math.min(sobra,sobra*0.6+(cy-(m.h-vh))*T*0.12)); ctx.drawImage(bg,view.ox-(bw-view.dw)/2,view.oy-yb,bw,bh); }
     else { const bh=view.dh*1.08*z, bw=Math.max(view.dw*1.35,bh*bg.naturalWidth/bg.naturalHeight); ctx.drawImage(bg,view.ox-(bw-view.dw)*qx,view.oy-view.dh*0.05-(bh-view.dh*1.08)/2,bw,bh); } }
   lightRays(mood);
   fogBand(mood,0.5,0.42,0.25,0.22,cx*T*0.15);
@@ -1371,8 +1372,8 @@ function lvDrawParts(X,Y,T){ ctx.save(); for(const q of LV.parts){ const k=1-q.t
 // ---------- eventos: polvo, puertas, paneo de cámara ----------
 function lvEvents(){ const p=LV.p;
   for(const id in LV.flags){ if(!!LV.flags[id]!==!!LV.prev[id]){ LV.prev[id]=LV.flags[id]; LV.flagT[id]=LV.t; } }
-  if(p.on&&!LV.wasOn&&LV.fall>0.14){ puff(p.x,p.y,10,'rgba(225,215,180,0.8)',{vx:0.09,up:-0.035}); LV.squash=10; }
-  if(p.on&&Math.abs(p.vx)>0.06&&LV.t%11===0) puff(p.x-p.face*0.3,p.y,2,'rgba(220,210,175,0.6)',{vx:0.02,up:-0.02});
+  if(p.on&&!LV.wasOn&&LV.fall>0.14){ puff(p.x,p.y,10,'rgba(225,215,180,0.8)',{vx:0.09,up:-0.035}); LV.squash=10; sfx('land'); }
+  if(p.on&&Math.abs(p.vx)>0.06&&LV.t%11===0) sfx('step'), puff(p.x-p.face*0.3,p.y,2,'rgba(220,210,175,0.6)',{vx:0.02,up:-0.02});
   if(p.jumps===2&&LV.wasJumps<2) puff(p.x,p.y,14,'rgba(190,255,190,0.85)',{vx:0.11,up:-0.02,dn:0.03,g:0});
   if(p.dash>0&&LV.t%3===0) LV.ghosts.push({x:p.x,y:p.y,face:p.face,im:frameOf(PI.run,Math.floor(p.anim/3)%6),t:0});
   LV.wasOn=p.on; LV.wasJumps=p.jumps; LV.fall=p.vy;
@@ -1844,12 +1845,12 @@ function lvMove(p,dir,up,down){
       p.climb=false; p.vcd=24; p.vx=(d||p.face)*0.12; p.vy=-jv*(top?0.8:0.7); p.face=d||p.face; p.fly=1; p.jumps=1; p.coyote=0; p.jage=0; p.cut=false; if(!p.ghost) sfx('jump'); } }
   if(p.jbuf>0){ p.jbuf--;
     if(p.on||p.coyote>0||p.climb){ p.vy=-jv; p.jumps=1; p.on=false; p.coyote=0; p.jbuf=0; p.climb=false; p.jage=0; p.ride=undefined; sfx('jump'); }
-    else if(p.jumps<2){ p.vy=-jv*0.9; p.jumps=2; p.jbuf=0; p.jage=0; sfx('jump'); } }
+    else if(p.jumps<2){ p.vy=-jv*0.9; p.jumps=2; p.jbuf=0; p.jage=0; if(!p.ghost) sfx('jump2'); } }
   p.jage++;
   if(p.cut&&p.jage>=6){ if(p.vy<0) p.vy*=0.45; p.cut=false; }
   if(p.dashCD>0) p.dashCD--;
   if(p.dash>0){ p.dash--; p.vx=p.face*0.32; p.vy=0; }
-  else if(!p.climb){ const target=dir*moveMag()*run*(p.atk>0&&p.on?0.75:1); if(p.hurt<=12&&!(p.fly&&dir*p.vx>=0)) p.vx+=(target-p.vx)*0.35; if(Math.abs(p.vx)<0.005) p.vx=0; if(dir&&!p.atk) p.face=Math.sign(dir);
+  else if(!p.climb){ const aire=!p.on, target=dir*(aire?AIRE:moveMag())*run*(p.atk>0&&p.on?0.75:1); if(p.hurt<=12&&!(p.fly&&dir*p.vx>=0)) p.vx+=(target-p.vx)*(aire?0.6:0.35); if(Math.abs(p.vx)<0.005) p.vx=0; if(dir&&!p.atk) p.face=Math.sign(dir);
     p.vy=Math.min(0.46,p.vy+lvG); }
   // eje X
   let nx=p.x+p.vx;
@@ -1874,7 +1875,7 @@ function lvMove(p,dir,up,down){
 function lvHurt(back){ const p=LV.p; if(!back && (player.inv>0||p.dash>0)) return;
   player.vida--; LV.hitsTaken++; sfx('hurt'); shake=10; lvNum(p.x,p.y-1.7,'-1 hoja','hurt'); player.inv=80;
   if(player.vida<=0){ player.vida=5; lvRespawn(LV.check); LV.logs=[]; LV.orbs=[]; lvSay('Vuelves a la última fogata',120); return; }
-  if(back) lvRespawn(p.safe); else { p.hurt=18; p.vy=-0.2; p.vx=-p.face*0.12; p.climb=false; p.atk=0; if(p.soga!==null){ p.slast=p.soga; p.scd=34; p.soga=null; } } }
+  if(back){ sfx('splash'); lvRespawn(p.safe); } else { p.hurt=18; p.vy=-0.2; p.vx=-p.face*0.12; p.climb=false; p.atk=0; if(p.soga!==null){ p.slast=p.soga; p.scd=34; p.soga=null; } } }
 function lvRespawn(q){ const p=LV.p; LV.temp=null; Object.assign(p,{x:q.x,y:q.y,vx:0,vy:0,soga:null,fly:0,dash:0,atk:0,cast:0,hurt:0,climb:false,ride:undefined,on:true}); LV.crumb={}; lvCam(true); }
 
 // ---------- números ----------
@@ -1886,7 +1887,7 @@ function lvInitFoe(f){ const d=FOE[f.type]; const hp=f.type==='brujo'?d.hp:Math.
   if(f.type==='brujo') lvInitMagic(f); else lvInitBicho(f); }
 function lvDamageFoe(f,base,type,pts){ if(f.type==='brujo'&&lvBrLejos(f)){ sfx('tink'); if(f.st==='hide') lvNum(f.px,f.py-2,'¡Se esconde en su poncho!','pact',0.7); return; }
   puff(f.px,f.py-0.4,8,'#fff2c0',{vx:0.11,up:-0.08,g:0.005}); const crit=roll(pts), d=Math.round(base*(crit?CRIT_MULT:1)*(f.type==='brujo'&&!lvBrAbierto(f)?0.5:1));   // el macuñ lo protege hasta que queda mareado
-   f.hp-=d; f.flash=12; if(f.type!=='brujo') lvGolpeBicho(f); sfx(crit?'crit':'hit'); hitstop=crit?6:3; shake=crit?12:5;
+   f.hp-=d; f.flash=12; if(f.hp<=0) sfx('die'); if(f.type!=='brujo') lvGolpeBicho(f); sfx(crit?'crit':'hit'); hitstop=crit?6:3; shake=crit?12:5;
   lvNum(f.px,f.py-FOE[f.type].h-0.4,d+(crit?'!':''),crit?'crit':type,crit?1.45:1); if(crit) lvNum(f.px,f.py-FOE[f.type].h-1,'¡CRÍTICO!','crit',0.75);
   if(f.type!=='brujo') f.px+=(f.px<LV.p.x?-1:1)*0.25;
   if(f.hp<=0){ f.dead=true; LV.kills++; player.esencia=Math.min(100,player.esencia+15); lvNum(f.px,f.py-0.3,'+'+FOE[f.type].xp+' exp','ess',0.8); } }
@@ -2119,7 +2120,7 @@ const lvSogaAng=(s,t)=>s.amp*Math.sin(Math.PI*2*(t+s.phase)/s.period);
 function lvSogaGrab(p){ const m=LV.m; if(p.scd>0) p.scd--;
   if(p.on||p.climb||p.dash>0||p.hurt>0||p.soga!==null||p.drop>0) return;
   for(let i=0;i<m.sogas.length;i++){ const s=m.sogas[i]; if(p.scd>0&&p.slast===i) continue; const a=lvSogaAng(s,LV.t), ux=Math.sin(a), uy=Math.cos(a), hx=p.x-s.x, hy=p.y-1.1-s.y, d=hx*ux+hy*uy;
-    if(d<s.len*0.5||d>s.len+0.6||Math.abs(hx*uy-hy*ux)>0.6) continue; p.soga=i; p.sr=Math.min(d,s.len); p.trepo=false; p.sm=0; p.fly=0; p.vx=0; p.vy=0; p.jumps=0; p.cut=false; p.airDash=true; p.jbuf=0; sfx('tink'); return; } }
+    if(d<s.len*0.5||d>s.len+0.6||Math.abs(hx*uy-hy*ux)>0.6) continue; sfx('rope'); p.soga=i; p.sr=Math.min(d,s.len); p.trepo=false; p.sm=0; p.fly=0; p.vx=0; p.vy=0; p.jumps=0; p.cut=false; p.airDash=true; p.jbuf=0; sfx('tink'); return; } }
 // punto de agarre (x de las manos) de cada cuadro; la altura es igual en todos
 const SOGA_MX=[149,148,148,145,144,148,148,143], SOGA_MY=76;
 function lvDrawSogaPudu(X,Y,T){ const p=LV.p, s=LV.m.sogas[p.soga], a=lvSogaAng(s,LV.t), b=a*(0.85+0.15*p.sr/s.len), w=a-lvSogaAng(s,LV.t-1);
@@ -2135,7 +2136,7 @@ function lvSogaHang(p,dir,up,down){ const s=LV.m.sogas[p.soga], a=lvSogaAng(s,LV
   p.sm=0; if(!p.jbuf&&up&&!down){ const r=p.sr; p.sr=Math.max(Math.min(1.1,s.len),p.sr-0.075); p.sm=p.sr<r?-1:0; p.trepo=true; }
   else if(down&&!up){ const r=p.sr; p.sr=Math.min(s.len,p.sr+0.11); p.sm=p.sr>r?1:0; p.trepo=true; }
   else if(!p.trepo) p.sr=Math.min(s.len,p.sr+0.03);
-  if(p.sm) p.sfase=(p.sfase||0)-p.sm*0.13;
+  if(p.sm){ p.sfase=(p.sfase||0)-p.sm*0.13; if(p.anim%10===0) sfx('climb'); }
   if(p.jbuf>0){ const d=dir?Math.sign(dir):(Math.abs(w)>0.004?Math.sign(w):p.face), tv=Math.abs(w*p.sr);
     p.face=d; p.vx=d*Math.min(0.26,Math.max(0.163,tv*1.3)); p.vy=-lvJV*values(hero).jump*0.95; p.slast=p.soga; p.scd=34; p.soga=null; p.jumps=1; p.fly=1; p.jbuf=0; p.jage=0; p.cut=false; p.airDash=true; sfx('jump'); } }
 
@@ -2159,11 +2160,11 @@ function lvStormStep(){ const st=LV.def.storm, p=LV.p;
 
 // la tempestad del brujo: cortinas de rayos en toda la pantalla. Cada tanda cae donde antes estaba el hueco
 const TEMP_SEP=2.4, TEMP_R=0.68, TEMP_INI=45;
-function lvTempStart(fase){ LV.temp={k:0,n:-1,w:0,x0:LV.p.x,aviso:[0,62,56,48][fase],tandas:[0,2,3,4][fase]}; lvSay('«¡Que venga el temporal!» Métete entre los rayos',110); sfx('wave'); }
+function lvTempStart(fase){ LV.temp={k:0,n:-1,w:0,x0:LV.p.x,aviso:[0,62,56,48][fase],tandas:[0,2,3,4][fase]}; lvSay('«¡Que venga el temporal!» Métete entre los rayos',110); sfx('thunderFar'); }
 function lvTempStep(p){ const T=LV.temp; if(!T) return true;   // true = terminó
   if(++T.k<TEMP_INI) return false;
   if(T.n<0||T.w>T.aviso+24){ T.n++; T.w=0; if(T.n>=T.tandas){ LV.temp=null; return true; } const base=T.x0+(T.n%2)*TEMP_SEP/2, c=Math.round((p.x-base)/TEMP_SEP); T.xs=[]; for(let q=-9;q<=9;q++) T.xs.push(base+(c+q)*TEMP_SEP); sfx('tink'); }
-  if(++T.w===T.aviso){ shake=16; sfx('crit'); if(T.xs.some(x=>Math.abs(p.x-x)<TEMP_R)) lvHurt(false); }
+  if(++T.w===T.aviso){ shake=16; sfx('thunder'); if(T.xs.some(x=>Math.abs(p.x-x)<TEMP_R)) lvHurt(false); }
   return false; }
 function lvDrawTemp(X,Y,T){ const t=LV.temp; if(!t) return; const w=view.dw, h=view.dh, x0=view.ox, y0=view.oy, q=Math.min(1,t.k/TEMP_INI);
   ctx.fillStyle='rgba(3,6,20,'+(0.38*q)+')'; ctx.fillRect(x0,y0,w,h);
@@ -2251,7 +2252,8 @@ function lvDrawOrbs(X,Y,T){ for(const o of LV.orbs){ const x=X(o.x), y=Y(o.y);
 // ====================================================================
 const lvPiso=(x,y)=>{ const i=Math.floor(x), j=Math.floor(y+0.1); return (lvSolid(i,j)||lvOneWay(i,j))&&!lvSolid(i,j-1); };
 const lvCl=(v,a,b)=>Math.max(a,Math.min(b,v));
-function lvEst(f,st){ f.st=st; f.k=0; }
+const BICHO_VOZ={frog:{crouch:'croak',tongueW:'croak'},guina:{wind:'growl'},chucao:{alert:'chirp'},coo:{rise:'hoot'},basilisco:{aim:'screech'},luz:{alert:'wisp'}};
+function lvEst(f,st){ f.st=st; f.k=0; const v=BICHO_VOZ[f.type]; if(v&&v[st]&&Math.abs(f.px-LV.p.x)<10) sfx(v[st]); }
 // camina sin salirse de su zona ni del suelo
 function lvCaminar(f,v){ const nx=f.px+v; if(nx<f.a||nx>f.b||!lvPiso(nx+Math.sign(v)*0.35,f.y0)) return false; f.px=nx; return true; }
 // hasta dónde puede caer de un salto: el punto con suelo más cercano al que quiere llegar
@@ -2386,7 +2388,8 @@ const lvBrFase=f=>f.hp<f.max*0.3?3:(f.hp<f.max*0.65?2:1);
 const lvBrLejos=f=>f.st==='wait'||f.st==='intro'||f.st==='hide'||f.st==='blink';
 const lvBrSinDano=f=>lvBrLejos(f)||(f.st==='sweep'&&f.k<=Math.round(40*[1,1,0.82,0.7][lvBrFase(f)]))||f.st==='stun'||f.st==='getup'||f.st==='tired';   // tocarlo así no hiere
 const lvBrAbierto=f=>f.st==='stun'||f.st==='getup'||f.st==='tired';                 // recibe el daño completo
-function lvBrujoGo(f,st){ f.st=st; f.k=0; }
+const BR_VOZ={intro:'laugh',storm:'laugh',cast:'spell',ring:'spell',rain:'spell'};
+function lvBrujoGo(f,st){ f.st=st; f.k=0; if(BR_VOZ[st]) sfx(BR_VOZ[st]); }
 function lvHumo(x,y,n){ puff(x,y,n,'#3f5a2a',{vx:0.11,up:-0.07,dn:0.07,g:0}); puff(x,y,Math.ceil(n/2),'#c9e86a',{vx:0.08,up:-0.08,g:0.002}); }
 function lvBola(x,y,ang,v,extra){ LV.orbs.push(Object.assign({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,t:0},extra)); }
 function lvBrujo(f,p,dx){ const G=f.y0, hi=G-1.6, fase=lvBrFase(f), r=[1,1,0.82,0.7][fase], cl=x=>lvCl(x,f.a+0.5,f.b+0.5);
@@ -2473,6 +2476,91 @@ function lvDrawBrujo(f,X,Y,T){ const x=X(f.px), y=Y(f.py), s=f.st, k=f.k, G=f.y0
   if(s==='wait') return; const w=Math.min(view.dw*0.44,460), bx=view.ox+view.dw/2-w/2, by=view.oy+view.dh-34;
   lvBox(bx,by,w,12,'rgba(10,8,4,0.75)'); lvBox(bx+2,by+2,(w-4)*Math.max(0,f.hp/f.max),8,fase===3?'#ffb43c':'#b7e24a'); lvBox(bx+w*0.3,by,2,12,'#100c06'); lvBox(bx+w*0.65,by,2,12,'#100c06');
   ctx.fillStyle='#fff'; ctx.font='bold 13px Trebuchet MS'; ctx.textAlign='center'; ctx.fillText('Brujo de la Mayoría'+(lvBrAbierto(f)?' — ¡AHORA!':''),bx+w/2,by-6); ctx.textAlign='left'; }
+
+;
+
+// ====================================================================
+//  MÚSICA Y EFECTOS (todo sintetizado, melodías propias)
+//  Compás de 6/8 como el vals chilote: acordeón, guitarra, bajo y bombo
+// ====================================================================
+const MAYOR=[0,2,4,5,7,9,11], MENOR=[0,2,3,5,7,8,10], ARMON=[0,2,3,5,7,8,11], FRIGIO=[0,1,3,5,7,8,10];
+// acordes = grado de la escala por compás; mel = 6 corcheas por compás (grado; null = silencio; '-' = sigue)
+const _=null, SIG='-';
+const TEMAS={
+  menu:{ t:50, esc:MAYOR, paso:0.27, vol:0.8, bombo:0, caja:0, acordes:[0,4,5,3,0,3,4,0],
+    mel:[4,SIG,2,4,SIG,7, 6,SIG,4,1,SIG,SIG, 5,SIG,7,9,SIG,7, 7,SIG,5,3,SIG,SIG, 4,SIG,2,4,SIG,7, 5,SIG,7,9,SIG,10, 8,SIG,6,4,SIG,1, 2,SIG,SIG,0,SIG,SIG] },
+  etapa1:{ t:55, esc:MAYOR, paso:0.19, vol:1, bombo:0.8, caja:0.3, acordes:[0,0,3,4,0,5,4,0],
+    mel:[2,4,7,SIG,4,2, 4,SIG,7,9,SIG,7, 5,7,10,SIG,9,7, 8,SIG,6,4,SIG,SIG, 7,4,2,4,SIG,7, 9,SIG,12,9,SIG,7, 8,6,4,6,8,11, 7,SIG,SIG,SIG,_,_] },
+  etapa2:{ t:57, esc:MENOR, paso:0.18, vol:1, bombo:0.9, caja:0.45, acordes:[0,5,6,0,0,3,4,0],
+    mel:[0,2,4,7,SIG,4, 5,SIG,7,9,7,5, 6,SIG,8,10,SIG,8, 7,SIG,4,2,SIG,0, 4,7,9,11,SIG,9, 10,SIG,7,5,SIG,3, 4,6,8,11,SIG,8, 7,SIG,SIG,0,SIG,_] },
+  etapa3:{ t:52, esc:MENOR, paso:0.25, vol:0.9, bombo:0.45, caja:0, acordes:[0,3,0,4,5,3,4,0],
+    mel:[4,SIG,SIG,7,SIG,SIG, 5,SIG,3,SIG,SIG,_, 2,SIG,4,7,SIG,9, 8,SIG,SIG,4,SIG,_, 7,SIG,9,12,SIG,9, 10,SIG,7,5,SIG,_, 6,SIG,4,1,SIG,4, 0,SIG,SIG,SIG,SIG,_] },
+  etapa4:{ t:50, esc:MENOR, paso:0.2, vol:1, bombo:0.8, caja:0.35, acordes:[0,6,5,4,0,3,6,0],
+    mel:[7,SIG,9,7,6,4, 6,SIG,8,6,SIG,3, 5,SIG,7,9,SIG,7, 8,SIG,6,4,SIG,SIG, 7,9,11,12,SIG,11, 10,SIG,9,7,SIG,5, 6,8,10,13,SIG,10, 7,SIG,SIG,SIG,_,_] },
+  brujo:{ t:48, esc:ARMON, paso:0.158, vol:1.05, bombo:1.2, caja:0.7, zumbido:1, acordes:[0,0,5,4,0,3,4,4],
+    mel:[0,_,0,3,2,0, 7,SIG,6,7,_,_, 5,4,5,9,SIG,7, 8,SIG,6,4,6,8, 7,_,7,10,9,7, 10,SIG,9,10,SIG,12, 11,10,8,6,8,11, 13,SIG,11,8,SIG,6] },
+  trauco:{ t:40, esc:FRIGIO, paso:0.17, vol:1.05, bombo:1.4, caja:0.6, zumbido:1, acordes:[0,1,0,6,0,3,1,0],
+    mel:[0,SIG,_,0,1,0, 1,SIG,3,5,SIG,3, 4,SIG,2,0,_,0, 6,SIG,5,3,SIG,1, 7,SIG,4,7,8,7, 10,SIG,8,7,SIG,5, 8,SIG,5,3,1,SIG, 0,SIG,SIG,_,_,_] } };
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function gradoMidi(T,g,oct){ const n=T.esc.length, o=Math.floor(g/n); return T.t+T.esc[g-o*n]+12*(o+(oct||0)); }
+
+let MUS=null, musNom=null, musPaso=0, musT=0, lluvia=null;
+function musInit(){ MUS=AC.createGain(); MUS.gain.value=0; const c=AC.createDynamicsCompressor(); c.threshold.value=-16; c.ratio.value=4; MUS.connect(c); c.connect(master);
+  const n=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain(); n.buffer=noiseBuf; n.loop=true; f.type='highpass'; f.frequency.value=1800; g.gain.value=0; n.connect(f); f.connect(g); g.connect(master); n.start(); lluvia=g; }
+// voz: oscilador(es) con envolvente y filtro
+function voz(t,f,dur,vol,tipo,corte,ataque,desafina){ const g=AC.createGain(), fl=AC.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=corte; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+ataque);
+  g.gain.setValueAtTime(vol,t+Math.max(ataque,dur*0.6)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); fl.connect(g); g.connect(MUS);
+  for(const d of (desafina?[-desafina,desafina]:[0])){ const o=AC.createOscillator(); o.type=tipo; o.frequency.value=f; o.detune.value=d; o.connect(fl); o.start(t); o.stop(t+dur+0.03); } }
+function golpe(t,f0,f1,dur,vol){ const o=AC.createOscillator(), g=AC.createGain(); o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g); g.connect(MUS); o.start(t); o.stop(t+dur+0.02); }
+function roce(t,freq,dur,vol){ const n=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain(); n.buffer=noiseBuf; f.type='bandpass'; f.frequency.value=freq; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); n.connect(f); f.connect(g); g.connect(MUS); n.start(t,Math.random()*0.5,dur); }
+function musNota(T,i,t){ const d=T.paso, total=T.mel.length, k=i%total, paso=k%6, comp=Math.floor(k/6), acorde=T.acordes[comp%T.acordes.length];
+  // acordeón: melodía
+  const m=T.mel[k]; if(m!==null&&m!==SIG){ let largo=1; while(k+largo<total&&T.mel[k+largo]===SIG) largo++; voz(t,hz(gradoMidi(T,m,1)),d*largo*0.95,0.055,'sawtooth',2100,0.03,9); }
+  // bajo y colchón
+  if(paso===0){ voz(t,hz(gradoMidi(T,acorde,-1)),d*2.6,0.2,'triangle',700,0.01); for(const x of [0,2,4]) voz(t,hz(gradoMidi(T,acorde+x,0)),d*5.8,0.016,'square',900,d,6); }
+  if(paso===3) voz(t,hz(gradoMidi(T,acorde+4,-1)),d*2.2,0.14,'triangle',700,0.01);
+  // guitarra: rasgueo en las corcheas débiles
+  if(paso===1||paso===2||paso===4||paso===5){ [0,2,4].forEach((x,n)=>voz(t+n*0.012,hz(gradoMidi(T,acorde+x,0)),d*0.85,paso%3===2?0.045:0.032,'triangle',2600,0.004)); }
+  if(T.bombo&&(paso===0||paso===3)) golpe(t,paso?120:150,45,0.16,(paso?0.16:0.3)*T.bombo);
+  if(T.caja&&(paso===2||paso===4||paso===5)) roce(t,paso===5?5200:3200,0.06,0.09*T.caja);
+  if(T.zumbido&&paso===0&&comp%2===0) voz(t,hz(T.t-24),d*11.5,0.07,'sawtooth',320,d*3,14); }
+// qué suena según dónde esté el jugador
+function musTema(){ if(state==='end'||state==='winning') return null;
+  const enEtapa=state==='level'||(state==='pause'&&pausedFrom==='level');
+  if(enEtapa&&LV){ const b=LV.m.foes.find(f=>f.type==='brujo'); return b&&!b.dead&&b.st!=='wait'?'brujo':'etapa'+(LV.n+1); }
+  if(state==='play'||(state==='pause'&&pausedFrom==='play')) return 'trauco';
+  return 'menu'; }
+function musicTick(){ if(!AC) return; if(!MUS) musInit(); const ahora=AC.currentTime, nom=musTema(), T=nom&&TEMAS[nom];
+  MUS.gain.setTargetAtTime(T?(state==='pause'?0.25:0.85)*T.vol:0,ahora,0.25);
+  lluvia.gain.setTargetAtTime(!muted&&state==='level'&&LV&&LV.temp?0.16:0,ahora,0.3);
+  if(!T){ musNom=null; return; }
+  if(nom!==musNom){ musNom=nom; musPaso=0; musT=ahora+0.25; }
+  if(musT<ahora-0.1) musT=ahora+0.05;   // volvió de segundo plano
+  const prisa=nom==='trauco'&&boss.stage>2?0.9:1;
+  while(musT<ahora+0.2){ if(!muted) musNota(T,musPaso,musT); musPaso++; musT+=T.paso*prisa; } }
+
+// ---------- efectos nuevos ----------
+let pasoLado=0;
+const SFX_EXTRA={
+  step:()=>{ pasoLado^=1; noise(pasoLado?620:480,200,0.07,0.3,'lowpass'); },
+  land:()=>{ noise(700,120,0.12,0.34,'lowpass'); tone(130,60,0.1,0.22,'sine'); },
+  jump2:()=>{ tone(420,840,0.12,0.17); tone(840,1260,0.12,0.08,'triangle',0.04); },
+  rope:()=>{ noise(1500,500,0.1,0.22); tone(190,150,0.14,0.2,'triangle'); },
+  climb:()=>noise(1900,900,0.07,0.13),
+  thunder:()=>{ noise(5000,300,0.18,0.75,'lowpass'); noise(900,50,0.9,0.85,'lowpass'); tone(90,28,0.8,0.6,'sine'); },
+  thunderFar:()=>{ noise(420,60,1.1,0.55,'lowpass'); tone(60,35,0.9,0.3,'sine'); },
+  croak:()=>{ tone(150,95,0.09,0.24,'square'); tone(170,105,0.1,0.2,'square',0.11); },
+  growl:()=>{ tone(115,70,0.35,0.26,'sawtooth'); noise(500,220,0.3,0.18); },
+  chirp:()=>{ [0,0.09,0.18].forEach((d,i)=>tone(2300+i*260,3300+i*200,0.06,0.13,'sine',d)); },
+  hoot:()=>{ tone(390,350,0.18,0.24,'sine'); tone(360,300,0.34,0.24,'sine',0.24); },
+  screech:()=>{ tone(620,1480,0.16,0.17,'sawtooth'); tone(1480,760,0.2,0.15,'sawtooth',0.15); },
+  wisp:()=>{ tone(900,1400,0.3,0.09,'sine'); tone(1350,2100,0.3,0.06,'sine',0.05); },
+  die:()=>{ tone(520,110,0.28,0.3,'triangle'); noise(2600,400,0.25,0.25); },
+  laugh:()=>{ [0,0.13,0.26,0.39].forEach((d,i)=>tone(260-i*22,190-i*18,0.1,0.2,'sawtooth',d)); },
+  spell:()=>{ tone(300,900,0.35,0.13,'triangle'); tone(452,1350,0.35,0.09,'sine',0.05); },
+  splash:()=>{ noise(2600,300,0.45,0.5); noise(700,150,0.5,0.3,'lowpass'); },
+  click:()=>tone(520,780,0.07,0.18,'triangle') };
+addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('button.btn')) sfx('click'); });
 
 ;
 
