@@ -91,11 +91,12 @@ const STATS={vel:{n:'Velocidad',d:'Corres más rápido y el dash se recarga ante
   mag:{n:'Magia',d:'Curas antes y más barato (nivel 3: 2 corazones). Las hojas pegan más'}};
 const STAT_MAX=5;
 let nextStage=0;
-let hero={lvl:1,xp:0,wins:0,stage:0,vel:0,agi:0,fue:0,mag:0,m0:0,m1:0,m2:0,m3:0,test:0,bal:0};
+let hero={lvl:1,xp:0,wins:0,stage:0,vel:0,agi:0,fue:0,mag:0,m0:0,m1:0,m2:0,m3:0,test:0,bal:0,cam:0};
 const statMax=()=>STAT_MAX;
 try{ const h=JSON.parse(localStorage.getItem('pudu_hero')); if(h) for(const k in hero) if(Number.isFinite(h[k])) hero[k]=h[k]; }catch(e){}
 if(hero.test){ hero.vel=hero.agi=hero.fue=hero.mag=0; hero.test=0; try{ localStorage.setItem('pudu_hero',JSON.stringify(hero)); }catch(e){} }   // limpia el antiguo modo de puntos infinitos
 if(!hero.bal){ hero.vel=hero.agi=0; hero.bal=1; try{ localStorage.setItem('pudu_hero',JSON.stringify(hero)); }catch(e){} }   // velocidad y agilidad ahora cuestan 2: se devuelven los puntos
+if(!hero.cam){ hero.cam=1; if(hero.stage>=4) hero.stage=0; try{ localStorage.setItem('pudu_hero',JSON.stringify(hero)); }catch(e){} }   // partidas antiguas: 'Jugar' había quedado pegado en el Trauco
 function saveHero(){ try{ localStorage.setItem('pudu_hero',JSON.stringify(hero)); }catch(e){} }
 const xpNeed=()=>150+50*hero.lvl;
 const COSTO={vel:2,agi:2,fue:1,mag:1};
@@ -131,8 +132,8 @@ function resumeGame(){ paused=false; state=pausedFrom; refreshStats(); if(state=
 function labelMenu(){ const f=freePts();
   document.getElementById('startScreen').classList.toggle('portada',!paused);
   document.querySelector('.marca').classList.toggle('hidden',paused);
-  document.getElementById('againBtn').textContent='Jugar de nuevo';
-  document.getElementById('startBtn').textContent=paused?'Continuar':'Jugar';
+  let donde=''; if(!paused) try{ const i=Math.min(hero.stage||0,STAGES.length); donde='<small>Etapa '+(i+1)+' · '+(i<STAGES.length?STAGES[i].name:'El Trauco')+'</small>'; }catch(e){}   // STAGES se define más abajo: en la primera llamada aún no existe
+  document.getElementById('startBtn').innerHTML=(paused?'Continuar':'Jugar')+donde;
   document.getElementById('restartBtn').classList.toggle('hidden',!paused);
   document.getElementById('stats1').textContent='Ecco · Nv '+hero.lvl+(f?' ('+f+' puntos)':''); }
 function statText(k){ const v=values(hero), pct=x=>Math.round(x*100)+'%', seg=t=>(t/60).toFixed(2).replace('.',',')+' s';
@@ -150,7 +151,7 @@ function renderStats(){ const f=freePts(), max=statMax();
     '<button data-k="'+k+'" data-d="1" aria-label="Subir '+STATS[k].n+'"'+(f<COSTO[k]||hero[k]>=max?' disabled':'')+'>+</button></span></div>').join(''); }
 function addPoint(k,d){ if(d>0 && (freePts()<COSTO[k]||hero[k]>=statMax())) return; hero[k]=Math.max(0,hero[k]+d); saveHero(); renderStats(); }
 function eraseHero(){ if(!eraseHero.armed){ eraseHero.armed=true; document.getElementById('eraseBtn').textContent='Toca otra vez para borrar'; setTimeout(()=>{ eraseHero.armed=false; document.getElementById('eraseBtn').textContent='Borrar progreso'; },3000); return; }
-  eraseHero.armed=false; Object.assign(hero,{lvl:1,xp:0,wins:0,stage:0,vel:0,agi:0,fue:0,mag:0}); saveHero(); document.getElementById('eraseBtn').textContent='Borrar progreso'; renderStats(); }
+  eraseHero.armed=false; Object.assign(hero,{lvl:1,xp:0,wins:0,stage:0,vel:0,agi:0,fue:0,mag:0,m0:0,m1:0,m2:0,m3:0}); saveHero(); document.getElementById('eraseBtn').textContent='Borrar progreso'; renderStats(); }
 
 // ---------- input ----------
 const keys={};
@@ -1052,15 +1053,15 @@ function resultHTML(){ const sec=Math.round(runT/60), fmt=n=>Math.floor(n/60)+':
     (best?(sec<best?'<br>¡Nuevo récord! Antes: '+fmt(best):'<br>Tu récord: '+fmt(best)):'')+
     '<br><span style="font-size:.85em">Oro: 4 corazones o más en 1:30</span>'; }
 function award(win){ if(awarded) return ''; awarded=true;
-  const xp=Math.round(equilibrio)+(win?60+player.vida*8:0); if(win) hero.wins++; const ups=addXP(xp); labelMenu();
+  const xp=Math.round(equilibrio)+(win?60+player.vida*8:0); if(win){ hero.wins++; hero.stage=0; } const ups=addXP(xp); labelMenu();
   return '<br><br>+'+xp+' de experiencia'+(ups?' · <b style="color:#ffe58a">¡Subiste a nivel '+hero.lvl+'!</b>':' · Nivel '+hero.lvl)+
     (win?'<br><span style="font-size:.85em">La próxima vez el Trauco se resistirá más.</span>':''); }
-function showWin(){ state='end';
+function showWin(){ state='end'; document.getElementById('againBtn').textContent='Jugar de nuevo';
   document.getElementById('endTitle').textContent='Equilibrio restaurado';
   document.getElementById('endTitle').style.color='#9fe6a8';
   document.getElementById('endText').innerHTML='El Trauco vuelve a su lado de bosque. El pacto se renueva y la vegetación revive.<br><br>Ecco es el guardián que Chiloé esperaba. 🌿'+resultHTML()+award(true);
   document.getElementById('endScreen').classList.remove('hidden'); }
-function loseGame(){ sfx('lose'); state='end';
+function loseGame(){ sfx('lose'); state='end'; document.getElementById('againBtn').textContent='Jugar de nuevo';
   document.getElementById('endTitle').textContent='El bosque se apaga';
   document.getElementById('endTitle').style.color='#e88a7a';
   document.getElementById('endText').innerHTML='Ecco cae y el desequilibrio avanza… pero un guardián nunca se rinde.<br><br>Inténtalo otra vez.'+award(false);
@@ -1979,7 +1980,7 @@ function lvWin(){ LV.done=true; sfx('win'); state='end';
   const seeds=LV.m.seeds.length, xp=40+LV.got*4+LV.m.foes.reduce((s,f)=>s+(f.dead&&!f.summon?FOE[f.type].xp:0),0)+(LV.hitsTaken===0?30:0);
   const sec0=Math.round(LV.t/60), won=(LV.flor>=LV.m.flores.length?1:0)|(LV.hitsTaken<=2?2:0)|(sec0<=LV.m.par?4:0); hero['m'+LV.n]=(hero['m'+LV.n]|0)|won;
   const stars=[['las 3 flores de copihue ('+LV.flor+'/'+LV.m.flores.length+')',1],['máximo 2 golpes ('+LV.hitsTaken+')',2],['menos de '+Math.floor(LV.m.par/60)+':'+String(LV.m.par%60).padStart(2,'0'),4]].map(([t,bit])=>'<span style="color:'+(won&bit?'#ffe58a':'#8b968c')+'">'+(won&bit?'★':'☆')+' '+t+'</span>').join('<br>');
-  const ups=addXP(xp); hero.stage=Math.max(hero.stage||0,LV.n+1); saveHero(); labelMenu();
+  const ups=addXP(xp); if((hero.stage||0)===LV.n) hero.stage=LV.n+1; saveHero(); labelMenu();
   const sec=Math.round(LV.t/60);
   document.getElementById('endTitle').textContent='Etapa superada'; document.getElementById('endTitle').style.color='#9fe6a8';
   document.getElementById('endText').innerHTML=LV.def.name+'<br>Semillas '+LV.got+' de '+seeds+' · Bichos '+LV.kills+' de '+LV.m.foes.filter(f=>!f.summon).length+' · Tiempo '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+(LV.hitsTaken===0?'<br><b style="color:#ffe58a">¡Sin un rasguño! +30</b>':'')+
