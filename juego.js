@@ -158,11 +158,11 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();
   if(k==='k'||k==='shift')dashPress();});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase(); keys[k]=false; if(k===jumpKey) jumpRelease();});
 // joystick flotante: aparece donde pones el pulgar, y la velocidad depende de cuánto lo empujas
-let stickX=0, stickV=[0,0], aimDrag=null, aimShot=null;
-// dirección de las hojas: arrastre del botón > rueda > flechas > al frente (8 direcciones)
+let stickX=0, stickV=[0,0], aimShot=null;
+// dirección de las hojas: dedo deslizado desde el botón (ángulo exacto) > rueda > flechas > al frente
 function aimVec(face,onGround,touch){ let x=0,y=0;
-  if(aimShot){ [x,y]=aimShot; aimShot=null; }
-  else if(Math.hypot(stickV[0],stickV[1])>0.35){ x=stickV[0]; y=stickV[1]; }
+  if(aimShot){ [x,y]=aimShot; aimShot=null; if(onGround&&y>0.35) return [x<0?-1:(x>0?1:face),0]; return [x,y]; }
+  if(Math.hypot(stickV[0],stickV[1])>0.35){ x=stickV[0]; y=stickV[1]; }
   else { x=((keys.arrowright||keys.d)?1:0)-((keys.arrowleft||keys.a)?1:0); y=((keys.arrowdown||keys.s)?1:0)-((keys.arrowup||keys.w)?1:0); }
   if(!x&&!y) return [face,0];
   const a=Math.round(Math.atan2(y,x)/(Math.PI/4))*(Math.PI/4); x=Math.round(Math.cos(a)*1000)/1000; y=Math.round(Math.sin(a)*1000)/1000;
@@ -202,17 +202,14 @@ function aimSwipe(d){
       else if(p.atk>0&&p.atk<10&&(d==='up'||!p.on)) p.atkDir=d; }
   else if(state==='play'&&player.attacking&&player.atkT<8){ if(d==='left'||d==='right'){ player.face=d==='left'?-1:1; player.atkDir='side'; } else if(d==='up'||!player.onGround) player.atkDir=d; } }
 bindTouch('t-atk',()=>atkPress(true),null,aimSwipe);
-// hojas: toque = dispara según la rueda; arrastrar el botón = apuntar y soltar para disparar
-(()=>{ const el=document.getElementById('t-wave'); let pid=null, x0=0, y0=0;
-  el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(pid!==null) return; pid=e.pointerId; el.setPointerCapture(pid); x0=e.clientX; y0=e.clientY; aimDrag=null; el.classList.add('on'); if(navigator.vibrate){ try{ navigator.vibrate(8); }catch(_){} } });
-  el.addEventListener('pointermove',e=>{ if(e.pointerId!==pid) return; const dx=e.clientX-x0, dy=e.clientY-y0, d=Math.hypot(dx,dy); aimDrag=d>18?[dx/d,dy/d]:null; });
-  el.addEventListener('pointerup',e=>{ if(e.pointerId!==pid) return; pid=null; el.classList.remove('on'); aimShot=aimDrag; aimDrag=null; wavePress(true); });
-  const cancel=e=>{ if(e.pointerId!==pid) return; pid=null; aimDrag=null; el.classList.remove('on'); };
+// hojas: toque = dispara según la rueda; deslizar el dedo desde el botón = las lanza hacia donde deslizas
+(()=>{ const el=document.getElementById('t-wave'); let pid=null, x0=0, y0=0, ya=false;
+  const lanzar=(dx,dy)=>{ ya=true; const d=Math.hypot(dx,dy); aimShot=d>14?[dx/d,dy/d]:null; wavePress(true); };
+  el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(pid!==null) return; pid=e.pointerId; el.setPointerCapture(pid); x0=e.clientX; y0=e.clientY; ya=false; aimShot=null; el.classList.add('on'); if(navigator.vibrate){ try{ navigator.vibrate(8); }catch(_){} } });
+  el.addEventListener('pointermove',e=>{ if(e.pointerId!==pid||ya) return; const dx=e.clientX-x0, dy=e.clientY-y0; if(Math.hypot(dx,dy)>=44) lanzar(dx,dy); });   // deslizada larga: sale al tiro
+  el.addEventListener('pointerup',e=>{ if(e.pointerId!==pid) return; pid=null; el.classList.remove('on'); if(!ya) lanzar(e.clientX-x0,e.clientY-y0); });
+  const cancel=e=>{ if(e.pointerId!==pid) return; pid=null; el.classList.remove('on'); };
   el.addEventListener('pointercancel',cancel); el.addEventListener('lostpointercapture',cancel); })();
-// flecha de puntería mientras se arrastra
-function drawAim(px,py,r){ if(!aimDrag) return; const a=Math.round(Math.atan2(aimDrag[1],aimDrag[0])/(Math.PI/4))*(Math.PI/4), c=Math.cos(a), s=Math.sin(a);
-  ctx.save(); ctx.lineCap='round'; ctx.strokeStyle='rgba(220,255,160,0.9)'; ctx.lineWidth=4; ctx.setLineDash([8,9]); ctx.lineDashOffset=-time*0.8; ctx.beginPath(); ctx.moveTo(px+c*r*0.5,py+s*r*0.5); ctx.lineTo(px+c*r*2.2,py+s*r*2.2); ctx.stroke(); ctx.setLineDash([]);
-  const x=px+c*r*2.4, y=py+s*r*2.4; ctx.fillStyle='#e6ffa0'; ctx.beginPath(); ctx.moveTo(x+c*13,y+s*13); ctx.lineTo(x-s*9,y+c*9); ctx.lineTo(x+s*9,y-c*9); ctx.closePath(); ctx.fill(); ctx.restore(); }
 bindTouch('t-dash',()=>dashPress());
 bindTouch('t-sand',()=>{ keys['o']=true; sandPress(); },()=>keys['o']=false);
 bindTouch('t-heal',()=>keys['l']=true,()=>keys['l']=false);
@@ -222,7 +219,7 @@ addEventListener('contextmenu',e=>e.preventDefault());
 let state='start', time=0, hitstop=0, shake=0, slowmo=0;
 let GRAV=0.78,JUMPV=16,PSPD=5,ASPD=3,DSPD=1.4,VSPD=5,PGRAV=0.4;
 let DASH_SPD=14, DASH_T=11, DASH_CD=26, POGO_V=15;   // se recalculan en resize según tamaño
-const WAVE_COST=30;
+const WAVE_COST=20, ESENCIA_SOLA=40;
 let waves=[], branches=[], noEs=0;
 const BUF=10; let ATK_T=22;                         // duración del golpe y memoria de botón (en cuadros)
 let buf={atk:0,dash:0,wave:0,jump:0,touch:false}, runT=0, banner=null, jumpKey=null;
@@ -312,7 +309,6 @@ function drawWaves(){
     const im=frameOf(FI.leaf,idx), ref=FI.leaf[2]; if(!im||!im.naturalWidth||!ref.naturalHeight) continue;
     const k=player.h*1.15/ref.naturalHeight, iw=im.naturalWidth*k, ih=im.naturalHeight*k;
     ctx.save(); ctx.translate(w.x,w.y); ctx.rotate(Math.atan2(w.vy,w.vx)); ctx.drawImage(im,-iw/2,-ih/2,iw,ih); ctx.restore(); }
-  drawAim(player.x,player.y-player.h*0.5,player.h*0.6);
 }
 function dashPress(){ if(inLevel()) return lvPress('dash'); if(state!=='play'||player.healing) return;
   if(player.dashing||player.dashCD>0||player.hurt>0){ buf.dash=BUF; return; }
@@ -1778,7 +1774,7 @@ function lvStart(n){
   LV.p=lvNewPlayer(m.start[0],m.start[1]);
   for(const f of m.foes){ lvInitFoe(f); if(f.hidden) f.dead=true; }
   for(const k in keys) keys[k]=false;
-  player.vida=5; player.esencia=60; player.inv=0; player.h=view.dh/12*1.7;
+  player.vida=5; player.esencia=80; player.inv=0; player.h=view.dh/12*1.7;
   paused=false; state='level'; show(null); resize();
   lvSay(def.name,200); lvCam(true);
 }
@@ -1822,7 +1818,7 @@ function lvPress(k,touch){ const p=LV.p; if(p.hurt>0) return;
   else if(k==='release') p.cut=true;
   else if(k==='atk'){ if(p.atk>0&&p.atk<ATK_T-6) return; p.atk=1; p.hit=new Set(); p.atkDir=(keys.arrowup||keys.w)?'up':((keys.arrowdown||keys.s)&&!p.on?'down':((touch&&lvAim())||'side')); p.atkBuf=0; sfx('swing'); }
   else if(k==='dash'){ if(p.dashCD<=0&&p.airDash){ const d=(keys.arrowleft||keys.a)?-1:((keys.arrowright||keys.d)?1:p.face); p.face=d; p.dash=14; p.dashCD=DASH_CD; if(!p.on) p.airDash=false; p.climb=false; sfx('dash'); } }
-  else if(k==='wave'){ if(p.cast>0) return; if(player.esencia<WAVE_COST){ sfx('tink'); lvSay('Falta esencia (se recupera sola)',70); return; }
+  else if(k==='wave'){ if(p.cast>0){ p.cola={aim:aimShot,touch}; aimShot=null; return; } if(player.esencia<WAVE_COST){ sfx('tink'); lvSay('Falta esencia (se recupera sola)',70); return; }
     player.esencia-=WAVE_COST; p.cast=1; p.castDir=aimVec(p.face,p.on,touch); if(touch&&p.castDir[1]===0&&lvAim()==='up'&&Math.hypot(stickV[0],stickV[1])<=0.35) p.castDir=[0,-1]; if(Math.abs(p.castDir[0])>0.1) p.face=Math.sign(p.castDir[0]); sfx('swing'); } }
 
 // ---------- movimiento del pudú (determinista: también lo usa la prueba automática) ----------
@@ -1928,14 +1924,14 @@ function lvTick(){
   LV.t++; const p=LV.p;
   if(LV.enter){ const e=LV.m.exit, E=LV.enter; E.t++; const m=ease(E.t/34), tx=E.x0+(e.x+0.5-E.x0)*m; E.d=Math.abs(e.x+0.5-E.x0); if(E.d>0.15&&E.t<34) p.face=e.x+0.5>E.x0?1:-1; p.x=tx; p.y=E.y0+(e.y-E.y0)*ease(E.t/22); p.vx=0; p.vy=0; if(E.t===40) sfx('tink'); if(E.t===104) sfx('win'); lvParts(); if(E.t>=ENTER_END) lvWin(); return; }
   if(player.inv>0) player.inv--; if(p.hurt>0) p.hurt--;
-  if(player.esencia<WAVE_COST) player.esencia=Math.min(WAVE_COST,player.esencia+0.12);   // para que nunca quedes trabado
+  if(player.esencia<ESENCIA_SOLA) player.esencia=Math.min(ESENCIA_SOLA,player.esencia+0.16);   // vuelve sola hasta dos tiros
   const dir=((keys.arrowright||keys.d)?1:0)-((keys.arrowleft||keys.a)?1:0), up=!!(keys.arrowup||keys.w||jumpKey==='touch'), down=!!(keys.arrowdown||keys.s);
   lvMove(p,dir,up,down);
   // curar
   if(keys.l&&p.on&&player.vida<5&&player.esencia>=HEAL_COST&&!dir){ if(++p.heal>=HEAL_TIME){ p.heal=0; const v=player.vida; player.vida=Math.min(5,v+(hero.mag>=3?2:1)); player.esencia-=HEAL_COST; lvNum(p.x,p.y-1.8,'+'+(player.vida-v)+(player.vida-v>1?' hojas':' hoja'),'heal',1.15); } } else p.heal=0;
   lvSwordStep();
   lvStormStep(); lvOrbStep();
-  if(p.cast>0){ p.cast++; if(p.cast===13){ const [dx,dy]=p.castDir; LV.shots.push({x:p.x+dx*0.6,y:p.y-0.8+dy*0.8,vx:dx*0.26,vy:dy*0.26,t:0}); sfx('wave'); } if(p.cast>30) p.cast=0; }
+  if(p.cast>0){ p.cast++; if(p.cast===13){ const [dx,dy]=p.castDir; LV.shots.push({x:p.x+dx*0.6,y:p.y-0.8+dy*0.8,vx:dx*0.26,vy:dy*0.26,t:0}); sfx('wave'); } if(p.cast>22){ p.cast=0; const c=p.cola; if(c){ p.cola=null; aimShot=c.aim; lvPress('wave',c.touch); } } }
   for(const s of LV.shots){ s.t++; s.x+=s.vx; s.y+=s.vy; const box=[s.x-0.4,s.y-0.6,s.x+0.4,s.y+0.6];
     for(const f of LV.m.foes){ const d=FOE[f.type]; if(!f.dead&&!s.dead&&lvOver(box,f.px-d.w/2,f.py-d.h,f.px+d.w/2,f.py)){ s.dead=true; lvDamageFoe(f,7*(1+0.15*hero.mag),'leaf',hero.mag); } }
     for(const l of LV.m.levers) if(!s.dead&&lvOver(box,l.x,l.y-1,l.x+1,l.y)){ s.dead=true; lvPull(l); }
@@ -2092,7 +2088,6 @@ function lvDraw(){
   lvDrawStorm(X,Y,T);
   lvDrawTemp(X,Y,T);
   lvDrawOrbs(X,Y,T);
-  if(!LV.enter) drawAim(X(p.x),Y(p.y-0.8),T);
 
   // números
   for(const f of LV.fx){ const pop=f.t<8?0.6+f.t*0.09:(f.t<14?1.32-(f.t-8)*0.053:1), size=Math.max(14,T*0.48)*f.big*pop, x=X(f.x), y=Y(f.y)-T*1.1*(1-Math.pow(1-f.t/f.life,2)), c=NUM[f.type];
