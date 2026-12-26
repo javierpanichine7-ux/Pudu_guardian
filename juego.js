@@ -1213,7 +1213,7 @@ const STAGES=[
   m.foe('basilisco',78,G,{a:75,b:82}); m.foe('coo',123,6); m.foe('basilisco',160,G,{a:159,b:162}); m.foe('coo',205,6,{g:'amb1'});
   m.exit={x:229,y:G};
   return m; } },
-{ name:'La Subida de los Alerces', sub:'Etapa 2 · troncos y temporal', back:1, storm:{wind:true}, build(){
+{ name:'La Subida de los Alerces', sub:'Etapa 2 · troncos rodando', back:1, build(){
   const m=newMap(24,92); m.par=170;
   m.fill(0,0,1,92,'#'); m.fill(23,0,1,92,'#');
   const F=[87,82,77,72,67,62,57,52,47,42,37,32,27,22,17,12];
@@ -1223,7 +1223,6 @@ const STAGES=[
     if(right) m.fill(1,y,18,1,'#'); else m.fill(5,y,18,1,'#');
     m.fill(right?21:2, y-2, 1, F[i-1]-y+2, 'H'); }           // enredadera en cada hueco
   m.spawners.push({x:2.5,y:41,dir:1,every:250,first:60},{x:2.5,y:11,dir:1,every:230,first:120});
-  m.foe('spider',9,78,{len:3}); m.foe('spider',14,63,{len:3});
   m.seed([10,85],[11,85],[8,80],[14,80],[12,75],[9,70],[15,65],[7,60],[13,55],[11,50],[12,45]);
   m.foe('frog',12,77); m.foe('guina',11,62,{a:6,b:18}); m.foe('frog',9,47);
   // acertijo 3: rojo y azul se turnan; cada piso pide volver a tirar la palanca
@@ -1237,13 +1236,13 @@ const STAGES=[
   m.fill(9,36,2,1,'T'); m.fill(14,36,2,1,'T'); m.seed([11,35],[17,35]);
   m.foe('guina',12,32,{a:9,b:16}); m.foe('frog',7,32);
   m.fill(12,26,2,1,'T'); m.foe('chucao',10,24); m.seed([8,25],[17,25]);
-  m.fill(15,21,2,1,'T'); m.fill(9,21,2,1,'T'); m.foe('spider',12,18,{len:3}); m.seed([7,20]);
+  m.fill(15,21,2,1,'T'); m.fill(9,21,2,1,'T'); m.seed([7,20]);
   m.foe('guina',11,17,{a:8,b:14}); m.foe('frog',15,17); m.seed([11,15],[13,15]);
   m.flor([22,74],[22,40],[22,20]);
   m.foe('coo',14,69); m.foe('coo',9,44); m.foe('luz',12,58); m.foe('basilisco',11,52,{a:8,b:17}); m.foe('luz',14,29);
   m.exit={x:16,y:12}; m.sign(8,12,'¡Arriba! Desde aquí se ve el pantano.');
   return m; } },
-{ name:'El Pantano de los Tótems', sub:'Etapa 3 · piensa antes de golpear', back:2, storm:{bolt:true}, build(){
+{ name:'El Pantano de los Tótems', sub:'Etapa 3 · piensa antes de golpear', back:2, build(){
   const m=newMap(242,14), G=11; m.par=160;
   m.start=[2,G]; m.fill(0,G,12,3,'#'); m.fill(0,13,242,1,'~'); m.fill(0,G,12,3,'#');
   m.sign(5,G,'El agua del pantano no perdona. Fíjate cómo se mueven las balsas.');
@@ -1280,7 +1279,7 @@ const STAGES=[
   m.flor([24,4],[119,2],[225,4]);
   m.foe('luz',65,7); m.foe('coo',96,5); m.foe('basilisco',144,G,{a:141,b:146}); m.foe('luz',176,6); m.foe('coo',202,5,{g:'amb3'});
   return m; } },
-{ name:'El Barranco de las Sogas', sub:'Etapa 4 · puras sogas, brujería y temporal', back:1, storm:{wind:true,bolt:true}, build(){
+{ name:'El Barranco de las Sogas', sub:'Etapa 4 · puras sogas y brujería', back:1, build(){
   const m=newMap(186,14), G=10; m.par=200; m.start=[2,G];
   m.fill(0,13,186,1,'~');
   m.fill(0,G,9,3,'#'); m.sign(4,G,'Salta hacia una soga para agarrarte y vuelve a saltar para lanzarte.');
@@ -1292,7 +1291,6 @@ const STAGES=[
   m.fill(68,G,8,3,'#'); m.checks.push({x:69,y:G}); m.foe('basilisco',73,G,{a:71,b:75}); m.sign(71,G,'Magia de brujos: las piedras con runas aparecen y se deshacen. Míralas antes de saltar.');
   m.fill(79,G,3,1,'z'); m.fill(84,G-1,3,1,'z'); m.fill(89,G-2,3,1,'z'); m.seed([80,8],[85,7],[90,6]); m.foe('luz',87,4);
   m.fill(95,G,8,3,'#'); m.checks.push({x:96,y:G}); m.foe('coo',100,5);
-  m.sign(99,G,'El temporal de Chiloé: el viento te empuja y el rayo marca el suelo antes de caer.');
   m.soga(106,2,6.5,0.7,150); m.soga(115,2,6.5,0.7,150,75); m.fill(120,G-1,2,1,'='); m.soga(126,1,7,0.75,165,20);
   m.seed([110,5],[121,7]); m.flor([120,2]); m.foe('luz',117,5);
   m.fill(132,G,4,3,'#'); m.soga(139,2,6,0.6,140); m.fill(144,G-1,3,1,'z'); m.seed([139,8],[145,7]); m.flor([139,1]);
@@ -1877,7 +1875,7 @@ function lvHurt(back){ const p=LV.p; if(!back && (player.inv>0||p.dash>0)) retur
   player.vida--; LV.hitsTaken++; sfx('hurt'); shake=10; lvNum(p.x,p.y-1.7,'-1 hoja','hurt'); player.inv=80;
   if(player.vida<=0){ player.vida=5; lvRespawn(LV.check); LV.logs=[]; LV.orbs=[]; lvSay('Vuelves a la última fogata',120); return; }
   if(back) lvRespawn(p.safe); else { p.hurt=18; p.vy=-0.2; p.vx=-p.face*0.12; p.climb=false; p.atk=0; if(p.soga!==null){ p.slast=p.soga; p.scd=34; p.soga=null; } } }
-function lvRespawn(q){ const p=LV.p; Object.assign(p,{x:q.x,y:q.y,vx:0,vy:0,soga:null,fly:0,dash:0,atk:0,cast:0,hurt:0,climb:false,ride:undefined,on:true}); LV.crumb={}; lvCam(true); }
+function lvRespawn(q){ const p=LV.p; LV.temp=null; Object.assign(p,{x:q.x,y:q.y,vx:0,vy:0,soga:null,fly:0,dash:0,atk:0,cast:0,hurt:0,climb:false,ride:undefined,on:true}); LV.crumb={}; lvCam(true); }
 
 // ---------- números ----------
 function lvNum(x,y,text,type,big){ LV.fx.push({x,y,text,type,big:big||1,t:0,life:big>1.2?60:46}); }
@@ -2087,6 +2085,7 @@ function lvDraw(){
   lvDrawParts(X,Y,T);
   ambient(LV.def.back,(p.vx||0)*0.004);
   lvDrawStorm(X,Y,T);
+  lvDrawTemp(X,Y,T);
   lvDrawOrbs(X,Y,T);
   if(!LV.enter) drawAim(X(p.x),Y(p.y-0.8),T);
 
@@ -2145,34 +2144,31 @@ function lvMagicState(x,t){ const c=(t+Math.floor(x/4)*80)%240; return c<150?0:(
 
 // ---------- temporal ----------
 const GUST=520;
-function lvStormStep(){ const st=LV.def.storm; if(!st) return; const p=LV.p;
+function lvStormStep(){ const st=LV.def.storm, p=LV.p;
+  if(LV.temp&&!LV.m.foes.some(f=>f.type==='brujo'&&!f.dead&&f.st==='storm')) LV.temp=null;   // si lo interrumpen, se corta
+  if(!st) return;
   LV.wind=0; if(st.wind){ const c=LV.t%GUST, dir=Math.floor(LV.t/GUST)%2?1:-1;
     if(c===GUST-200) lvSay('¡Viene una racha de viento! '+(dir>0?'→→':'←←'),60);
     if(c>GUST-130){ const k=Math.min(1,(c-(GUST-130))/30,(GUST-c)/30); LV.wind=dir*k;
       if(p.soga===null&&!p.climb&&p.dash<=0){ const nx=p.x+LV.wind*(p.on?0.016:0.028); if(!lvBoxSolid(nx,p.y)) p.x=nx; } } }
-  lvTempStep(p);
-  if(st.bolt){ if(!LV.temp&&LV.t%330===200){ const n=Math.floor(LV.t/330), x=p.x+((n*37)%7-3)*0.8+p.face*1.2;
+  if(st.bolt){ if(LV.t%330===200){ const n=Math.floor(LV.t/330), x=p.x+((n*37)%7-3)*0.8+p.face*1.2;
       for(let j=Math.max(0,Math.floor(p.y)-3);j<LV.m.h;j++){ const i=Math.floor(x); if(lvChar(i,j)==='#'||lvChar(i,j)==='='){ LV.bolt={x,y:j,t:0}; break; } } }
     const b=LV.bolt; if(b){ b.t++; if(b.t===80){ shake=14; sfx('crit'); if(Math.abs(p.x-b.x)<0.8&&Math.abs(p.y-b.y)<1.6) lvHurt(false);
           for(const f of LV.m.foes) if(!f.dead&&Math.abs(f.px-b.x)<1.3&&f.py>b.y-4&&f.py<b.y+0.5){ if(f.type==='brujo'&&!lvBrLejos(f)){ f.st='stun'; f.k=0; } lvDamageFoe(f,15,'pact',0); }
           puff(b.x,b.y,22,'#dff4ff',{vx:0.16,up:-0.14,g:0.008}); } if(b.t>100) LV.bolt=null; } } }
 
-// la tempestad: cortinas de rayos en toda la pantalla. Cada tanda cae donde antes estaba el hueco
-const TEMP_SEP=2.4, TEMP_R=0.68, TEMP_TANDAS=4;
-function lvSueloAncho(p){ if(!p.on||p.soga!==null||p.climb) return false; const j=Math.floor(p.y+0.01); for(let d=-2;d<=2;d++){ const i=Math.floor(p.x)+d, c=lvChar(i,j); if(!(c==='#'||c==='=')||lvSolid(i,j-1)) return false; } return true; }
-function lvTempStep(p){ if(LV.tcd===undefined) LV.tcd=420;
-  const T=LV.temp, aviso=LV.def.storm.bolt?50:62, pelea=LV.m.foes.some(f=>f.type==='brujo'&&!f.dead&&f.st!=='wait');
-  if(!T){ if(--LV.tcd<=0&&!pelea&&lvSueloAncho(p)){ LV.temp={k:0,n:-1,w:0,x0:p.x,aviso}; lvSay('¡TEMPORAL! Métete entre los rayos',100); sfx('wave'); } return; }
-  T.k++; if(pelea){ LV.temp=null; LV.tcd=900; return; }
-  if(T.k<70) return;
-  if(T.n<0||T.w>T.aviso+24){ T.n++; T.w=0; if(T.n>=TEMP_TANDAS){ LV.temp=null; LV.tcd=960; return; } const base=T.x0+(T.n%2)*TEMP_SEP/2, c=Math.round((p.x-base)/TEMP_SEP); T.xs=[]; for(let q=-9;q<=9;q++) T.xs.push(base+(c+q)*TEMP_SEP); sfx('tink'); }
-  T.w++;
-  if(T.w===T.aviso){ shake=16; sfx('crit'); if(T.xs.some(x=>Math.abs(p.x-x)<TEMP_R)) lvHurt(false);
-    for(const f of LV.m.foes) if(!f.dead&&f.type!=='brujo'&&T.xs.some(x=>Math.abs(f.px-x)<TEMP_R)&&Math.abs(f.px-p.x)<12&&Math.abs(f.py-p.y)<6) lvDamageFoe(f,12,'pact',0); } }
-function lvDrawTemp(X,Y,T){ const t=LV.temp; if(!t) return; const w=view.dw, h=view.dh, x0=view.ox, y0=view.oy, q=Math.min(1,t.k/70);
+// la tempestad del brujo: cortinas de rayos en toda la pantalla. Cada tanda cae donde antes estaba el hueco
+const TEMP_SEP=2.4, TEMP_R=0.68, TEMP_INI=45;
+function lvTempStart(fase){ LV.temp={k:0,n:-1,w:0,x0:LV.p.x,aviso:[0,62,56,48][fase],tandas:[0,2,3,4][fase]}; lvSay('«¡Que venga el temporal!» Métete entre los rayos',110); sfx('wave'); }
+function lvTempStep(p){ const T=LV.temp; if(!T) return true;   // true = terminó
+  if(++T.k<TEMP_INI) return false;
+  if(T.n<0||T.w>T.aviso+24){ T.n++; T.w=0; if(T.n>=T.tandas){ LV.temp=null; return true; } const base=T.x0+(T.n%2)*TEMP_SEP/2, c=Math.round((p.x-base)/TEMP_SEP); T.xs=[]; for(let q=-9;q<=9;q++) T.xs.push(base+(c+q)*TEMP_SEP); sfx('tink'); }
+  if(++T.w===T.aviso){ shake=16; sfx('crit'); if(T.xs.some(x=>Math.abs(p.x-x)<TEMP_R)) lvHurt(false); }
+  return false; }
+function lvDrawTemp(X,Y,T){ const t=LV.temp; if(!t) return; const w=view.dw, h=view.dh, x0=view.ox, y0=view.oy, q=Math.min(1,t.k/TEMP_INI);
   ctx.fillStyle='rgba(3,6,20,'+(0.38*q)+')'; ctx.fillRect(x0,y0,w,h);
   ctx.strokeStyle='rgba(200,225,255,0.5)'; ctx.lineWidth=2; ctx.beginPath(); for(let k=0;k<150*q;k++){ const u=(lvRnd(k,31)+time*0.045*(0.8+lvRnd(k,32)*0.4))%1, x=x0+((lvRnd(k,33)*1.5*w+u*0.5*h)%(w*1.3))-w*0.15, y=y0+u*h*1.15-h*0.08; ctx.moveTo(x,y); ctx.lineTo(x+h*0.045,y+h*0.09); } ctx.stroke();
-  if(t.k<70){ if((t.k>26&&t.k<31)||(t.k>44&&t.k<47)){ ctx.fillStyle='rgba(210,230,255,0.28)'; ctx.fillRect(x0,y0,w,h); } return; }
+  if(t.k<TEMP_INI){ if((t.k>16&&t.k<20)||(t.k>30&&t.k<33)){ ctx.fillStyle='rgba(210,230,255,0.28)'; ctx.fillRect(x0,y0,w,h); } return; }
   if(!t.xs) return;
   t.xs.forEach((wx,num)=>{ const x=X(wx); if(x<x0-T*2||x>x0+w+T*2) return; const sem=Math.floor(wx*7)+t.n*13;
     if(t.w<t.aviso){ const k=t.w/t.aviso, pulso=(Math.floor(t.w/(k>0.7?3:6))%2)?1:0.55, g=ctx.createLinearGradient(x-T*TEMP_R,0,x+T*TEMP_R,0); g.addColorStop(0,'rgba(255,230,90,0)'); g.addColorStop(0.5,'rgba(255,236,130,'+(0.07+0.2*k)*pulso+')'); g.addColorStop(1,'rgba(255,230,90,0)');
@@ -2236,7 +2232,6 @@ function lvDrawStorm(X,Y,T){ const st=LV.def.storm; if(!st) return; const w=view
     for(let k=0;k<n;k++){ const u=(lvRnd(k,n)+time*sp*(0.85+lvRnd(k,7)*0.3))%1, x=x0+(((lvRnd(k,3)*1.6-0.3)*w+u*slant*h-LV.cam.x*T)%(w*1.3)+w*1.3)%(w*1.3)-w*0.15, y=y0+u*h*1.15-h*0.08; ctx.moveTo(x,y); ctx.lineTo(x+slant*len*h,y+len*h); } ctx.stroke(); }
   if(wind){ ctx.strokeStyle='rgba(225,240,255,'+(0.3*Math.abs(wind))+')'; ctx.lineWidth=2; for(let k=0;k<9;k++){ const u=(lvRnd(k,21)+time*0.02*(1+lvRnd(k,22)))%1, x=x0+(wind>0?u:1-u)*w*1.3-w*0.15, y=y0+lvRnd(k,23)*h; ctx.beginPath(); ctx.moveTo(x,y); ctx.quadraticCurveTo(x-Math.sign(wind)*T*1.5,y-T*0.3,x-Math.sign(wind)*T*3,y+T*0.1); ctx.stroke();
         ctx.fillStyle='rgba(170,150,70,'+Math.abs(wind)+')'; ctx.beginPath(); ctx.ellipse(x,y+Math.sin(time*0.2+k)*T*0.4,T*0.13,T*0.07,time*0.2+k,0,7); ctx.fill(); } }
-  lvDrawTemp(X,Y,T);
   const b=LV.bolt; if(b){ const x=X(b.x), y=Y(b.y);
     if(b.t<80){ const k=b.t/80; ctx.strokeStyle='rgba(255,244,150,'+(0.45+0.5*k)+')'; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(x,y,T*(1.4-k*0.6),T*(0.3-k*0.12),0,0,7); ctx.stroke();
       ctx.lineWidth=1.5; for(let q=0;q<4;q++){ const a=lvRnd(q,b.t>>2)*2-1, sx=x+a*T*0.7; ctx.beginPath(); ctx.moveTo(sx,y); ctx.lineTo(sx+(lvRnd(q,b.t)-0.5)*T*0.3,y-T*(0.2+k*0.5*lvRnd(q,3))); ctx.stroke(); } }
@@ -2386,7 +2381,7 @@ function lvDrawFoe(f,X,Y,T){ if(f.type==='brujo') return lvDrawBrujo(f,X,Y,T);
 //  EL BRUJO DE LA MAYORÍA: mini jefe con 18 cuadros y tres fases
 // ====================================================================
 const BR_ANCLA=[[166,309],[167,305],[180,286],[173,291],[177,289],[180,289],[176,321],[173,313],[184,298],[197,300],[184,296],[171,298],[162,243],[161,228],[162,229],[160,227],[157,249],[140,241]];
-const BR_RONDA=[null,['cast','dive','ring','blink','sweep','cast'],['ring','dive','sweep','cast','rain','blink'],['rain','blink','sweep','ring','dive','cast']];
+const BR_RONDA=[null,['cast','dive','storm','ring','blink','sweep'],['storm','ring','dive','sweep','cast','rain','blink'],['storm','rain','blink','sweep','ring','dive','cast']];
 const lvBrFase=f=>f.hp<f.max*0.3?3:(f.hp<f.max*0.65?2:1);
 const lvBrLejos=f=>f.st==='wait'||f.st==='intro'||f.st==='hide'||f.st==='blink';
 const lvBrSinDano=f=>lvBrLejos(f)||(f.st==='sweep'&&f.k<=Math.round(40*[1,1,0.82,0.7][lvBrFase(f)]))||f.st==='stun'||f.st==='getup'||f.st==='tired';   // tocarlo así no hiere
@@ -2396,7 +2391,7 @@ function lvHumo(x,y,n){ puff(x,y,n,'#3f5a2a',{vx:0.11,up:-0.07,dn:0.07,g:0}); pu
 function lvBola(x,y,ang,v,extra){ LV.orbs.push(Object.assign({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,t:0},extra)); }
 function lvBrujo(f,p,dx){ const G=f.y0, hi=G-1.6, fase=lvBrFase(f), r=[1,1,0.82,0.7][fase], cl=x=>lvCl(x,f.a+0.5,f.b+0.5);
   if(f.fase===undefined){ f.fase=1; f.n=0; f.refl=0; }
-  if(f.st!=='wait'&&fase>f.fase){ f.fase=fase; shake=10; sfx('wave'); lvHumo(f.px,f.py-1.2,22); lvSay(fase===2?'«¡Ahora verás lo que sabe la Mayoría!»':'«¡Que caiga la mala luz!»',130);
+  if(f.st!=='wait'&&fase>f.fase){ f.fase=fase; f.n=0; shake=10; sfx('wave'); lvHumo(f.px,f.py-1.2,22); lvSay(fase===2?'«¡Ahora verás lo que sabe la Mayoría!»':'«¡Que caiga la mala luz!»',130);
     const l=LV.m.foes.find(q=>q.type==='luz'&&q.summon&&q.dead); if(l) Object.assign(l,{dead:false,hp:l.max,px:f.px,py:f.py-1,st:'idle',k:0,cd:60}); }
   if(f.st==='wait'){ f.py=hi+Math.sin(f.t*0.05)*0.2; f.dir=dx<0?-1:1; if(p.x>f.a-1){ lvBrujoGo(f,'intro'); sfx('wave'); lvSay('Un brujo de la Mayoría te corta el paso. ¡Devuélvele la mala luz con la espada!',210); } return; }
   if(f.st==='intro'){ f.dir=dx<0?-1:1; f.py+=(hi-0.5-f.py)*0.04; if(f.k>75) lvBrujoGo(f,'float'); return; }
@@ -2426,6 +2421,9 @@ function lvBrujo(f,p,dx){ const G=f.y0, hi=G-1.6, fase=lvBrFase(f), r=[1,1,0.82,
   else if(f.st==='rain'){ f.dir=dx<0?-1:1; f.py+=(G-3-f.py)*0.07; if(f.k===2) sfx('wave');
     if(f.k===22){ const xs=[0,-2.1,2.1,-4.2,4.2,-1,3.1,-3.1]; for(let q=0;q<(fase>2?8:6);q++){ const x=cl(p.x+xs[q]); lvBola(x,G-8.5,Math.PI/2,0.19,{wait:26+q*9,lluvia:true,piso:G}); } }
     if(f.k>(fase>2?118:100)){ lvBrujoGo(f,'tired'); f.dur=55; } }
+  else if(f.st==='storm'){ f.dir=dx<0?-1:1; f.px+=lvCl(((f.a+f.b)/2+0.5-f.px)*0.05,-0.12,0.12); f.py+=(G-3.4+Math.sin(f.t*0.07)*0.15-f.py)*0.07;
+    if(f.k===1) lvTempStart(fase);
+    if(p.x<f.a-1){ LV.temp=null; lvBrujoGo(f,'float'); } else if(lvTempStep(p)){ lvBrujoGo(f,'tired'); f.dur=70; } }
   else if(f.st==='tired'){ f.py+=(G-f.py)*0.09; if(f.k>f.dur) lvBrujoGo(f,'float'); } }
 
 // ---------- dibujo ----------
@@ -2436,6 +2434,7 @@ function lvBrujoCuadro(f){ const s=f.st, k=f.k, t=f.t;
   if(s==='cast'){ const v=k>48&&lvBrFase(f)>1?k-22:k; return v<10?6:(v<24?7:(v<32?8:(v<38?9:(v<46?10:11)))); }
   if(s==='ring') return k<36?6+(Math.floor(k/5)&1):(k<46?8:(k<58?11:6+(Math.floor(k/5)&1)));
   if(s==='rain') return k<22?6:7+0*k;
+  if(s==='storm'){ const t=LV.temp; return t&&t.w>=t.aviso&&t.w<t.aviso+16?9:7+(Math.floor(k/7)&1); }
   if(s==='dive'){ const prep=Math.round(36*[1,1,0.82,0.7][lvBrFase(f)]); return k<=prep?12:(k<prep+7?13:14); }
   if(s==='sweep') return k<=Math.round(40*[1,1,0.82,0.7][lvBrFase(f)])?12:13+(Math.floor(k/4)&1)*-1;
   if(s==='stun') return k<14?15:(Math.floor(k/22)%3===2?16:15);
@@ -2451,7 +2450,7 @@ function lvDrawBrujo(f,X,Y,T){ const x=X(f.px), y=Y(f.py), s=f.st, k=f.k, G=f.y0
   if(s==='sweep'&&k<=40*r){ const d=f.ex<f.tx?-1:1, yy=Y(G)-T*0.5; for(let q=1;q<9;q++){ const cx=X(f.tx+(f.ex-f.tx)*q/9), al=(Math.floor(k/5)+9-q)%3===0?1:0.4; ctx.strokeStyle='rgba(255,190,70,'+al+')'; ctx.beginPath(); ctx.moveTo(cx-d*T*0.22,yy-T*0.3); ctx.lineTo(cx+d*T*0.12,yy); ctx.lineTo(cx-d*T*0.22,yy+T*0.3); ctx.stroke(); } }
   ctx.restore();
   // aura
-  if(!suelo) glowDot(x,y-T*1.7,T*(1.4+0.14*Math.sin(time*0.11)+(fase-1)*0.18)+(s==='cast'||s==='ring'||s==='rain'?T*Math.min(k,40)*0.004:0),fase===3?'255,190,60':'170,255,90');
+  if(!suelo) glowDot(x,y-T*1.7,T*(1.4+0.14*Math.sin(time*0.11)+(fase-1)*0.18)+(s==='cast'||s==='ring'||s==='rain'||s==='storm'?T*Math.min(k,40)*0.004:0),fase===3?'255,190,60':'170,255,90');
   if(s==='ring'&&k<36) for(let q=0;q<10;q++){ const an=q*0.628+k*0.09, d=T*(2.6-k*0.055); glowDot(x+Math.cos(an)*d,y-T*1.7+Math.sin(an)*d*0.8,T*0.2,'220,255,140'); }
   // cuerpo
   let sx=1, sy=1, ang=0;
