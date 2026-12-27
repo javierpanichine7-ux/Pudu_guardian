@@ -28,12 +28,14 @@
     border:2px solid rgba(255,255,255,0.45); box-shadow:0 4px 12px rgba(0,0,0,0.35), inset 0 2px 8px rgba(255,255,255,0.18);
     display:flex; align-items:center; justify-content:center; user-select:none; -webkit-user-select:none; transition:transform .07s, filter .07s; }
   .tbtn svg { width:52%; height:52%; fill:#fff; opacity:.95; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); pointer-events:none; }
+  .tbtn.arte { border:0; box-shadow:none; filter:drop-shadow(0 4px 6px rgba(0,0,0,.45)); opacity:.94; } .tbtn.arte svg { display:none; }
+  #stick.arte { border:0; opacity:.82; } #knob.arte { border:0; box-shadow:0 4px 9px rgba(0,0,0,.5); }
   .tbtn.on { transform:scale(.9); filter:brightness(1.45); }
-  #t-atk  { right:max(22px,env(safe-area-inset-right)); bottom:44px; width:100px; height:100px; background:radial-gradient(circle at 35% 30%,rgba(255,214,110,.78),rgba(150,98,30,.55)); }
-  #t-dash { right:138px; bottom:26px; width:70px; height:70px; background:radial-gradient(circle at 35% 30%,rgba(150,214,245,.7),rgba(40,86,125,.55)); }
-  #t-wave { right:30px; bottom:164px; width:66px; height:66px; background:radial-gradient(circle at 35% 30%,rgba(200,240,110,.7),rgba(80,115,30,.55)); }
-  #t-heal { right:220px; bottom:22px; width:50px; height:50px; background:radial-gradient(circle at 35% 30%,rgba(140,235,190,.65),rgba(35,105,80,.5)); }
-  #t-sand { right:126px; bottom:128px; width:50px; height:50px; background:radial-gradient(circle at 35% 30%,rgba(245,222,150,.7),rgba(130,105,45,.5)); }
+  #t-atk  { right:max(22px,env(safe-area-inset-right)); bottom:40px; width:108px; height:108px; background:radial-gradient(circle at 35% 30%,rgba(255,214,110,.78),rgba(150,98,30,.55)); }
+  #t-dash { right:138px; bottom:24px; width:80px; height:80px; background:radial-gradient(circle at 35% 30%,rgba(150,214,245,.7),rgba(40,86,125,.55)); }
+  #t-wave { right:30px; bottom:158px; width:80px; height:80px; background:radial-gradient(circle at 35% 30%,rgba(200,240,110,.7),rgba(80,115,30,.55)); }
+  #t-heal { right:228px; bottom:18px; width:64px; height:64px; background:radial-gradient(circle at 35% 30%,rgba(140,235,190,.65),rgba(35,105,80,.5)); }
+  #t-sand { right:126px; bottom:122px; width:64px; height:64px; background:radial-gradient(circle at 35% 30%,rgba(245,222,150,.7),rgba(130,105,45,.5)); }
   #stickZone { position:absolute; left:0; bottom:0; width:42%; height:68%; pointer-events:auto; touch-action:none; }
   #stick { position:absolute; left:34px; bottom:30px; width:128px; height:128px; border-radius:50%; pointer-events:none; opacity:.6;
     background:radial-gradient(circle,rgba(255,255,255,.06) 40%,rgba(255,255,255,.2) 100%); border:2px solid rgba(255,255,255,.4); }
@@ -140,6 +142,8 @@
 <script src="datos2.js?v=a63c0785"></script>
 <script src="datos3.js?v=93fe602d"></script>
 <script src="datos4.js?v=08e43f45"></script>
-<script src="juego.js?v=317f9b04"></script>
+<script src="datos5.js?v=bfe0a3d5"></script>
+<script src="datos6.js?v=74d33ac8"></script>
+<script src="juego.js?v=9e26eba0"></script>
 </body>
 </html>
