@@ -48,7 +48,23 @@
   .stat button { flex:0 0 40px; height:40px; border-radius:8px; border:2px solid #6aa33f; background:#3b6d2f; color:#fff; font-size:22px; cursor:pointer; }
   .stat button:disabled { opacity:.3; cursor:default; }
   .btn:disabled { opacity:.45; cursor:default; }
-  #mapList { width:min(420px,92%); }
+  #cuento{ position:absolute; inset:0; z-index:9; overflow:hidden; pointer-events:auto; cursor:pointer; background:#081412; display:flex; align-items:center; font-family:Georgia,'Times New Roman',serif; }
+  #cuento .cBg{ position:absolute; inset:-12px; background-size:cover; background-position:center; filter:blur(3px) brightness(.5) saturate(.8); }
+  #cuento .cIm{ position:relative; flex:0 0 38%; height:100%; display:flex; align-items:center; justify-content:center; }
+  #cuento .cIm img{ max-width:82%; max-height:76%; object-fit:contain; filter:drop-shadow(0 10px 18px rgba(0,0,0,.6)); animation:flota 4s ease-in-out infinite; }
+  #cuento .cTx{ position:relative; flex:1; padding:0 7% 0 0; text-align:left; color:#f3ead0; text-shadow:0 2px 8px #000; }
+  #cuento small{ font-size:14px; letter-spacing:2px; color:#bdf0c4; } #cuento h1{ margin:2px 0 10px; font-size:clamp(24px,7.6vh,38px); color:#ffe9b0; line-height:1.1; } #cuento p{ margin:0 0 14px; font-size:clamp(16px,4.7vh,21px); line-height:1.42; max-width:30em; }
+  #cuento .cQ{ font-family:'Trebuchet MS',sans-serif; font-size:clamp(14px,3.9vh,17px); line-height:1.35; padding-left:12px; border-left:3px solid #e6c56a; color:#fff; max-width:32em; margin-bottom:14px; } #cuento i{ font-size:14px; color:#bdf0c4; animation:late 1.6s infinite; }
+  .entra2 .cTx{ animation:entraTx .5s ease-out; } @keyframes entraTx{ from{ opacity:0; transform:translateX(18px);} } @keyframes flota{ 50%{ transform:translateY(-7px);} } @keyframes late{ 50%{ opacity:.45; } }
+  @media (orientation:portrait){ #cuento{ flex-direction:column; justify-content:center; } #cuento .cIm{ flex:0 0 38%; } #cuento .cTx{ flex:0 0 auto; padding:0 8%; } }
+  #guia{ position:absolute; inset:0; z-index:6; pointer-events:none; } #guia .gAro{ position:absolute; border:3px solid #ffe58a; border-radius:50%; animation:late 1s infinite; box-shadow:0 0 18px rgba(255,229,138,.7); } #guia .gDedo{ position:absolute; width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.82); border:2px solid #2b3a34; box-shadow:0 3px 8px rgba(0,0,0,.5); }
+  #guia .gTx{ position:absolute; left:50%; top:25%; transform:translateX(-50%); width:max-content; max-width:min(440px,52vw); text-align:center; background:rgba(8,18,14,.84); border:1px solid rgba(226,214,178,.5); border-radius:20px 15px 22px 14px; padding:9px 18px 8px; color:#fff; font:16px/1.35 'Trebuchet MS',sans-serif; } #guia b{ display:block; color:#ffe58a; font-size:15px; } #guia span{ display:block; } #guia button{ pointer-events:auto; background:none; border:0; color:#bdf0c4; font-size:14px; padding:6px 14px; margin-top:2px; text-decoration:underline; } #guia.bien .gAro{ border-color:#9fe6a8; } #guia.bien .gDedo{ opacity:0; }
+  .g-lados{ animation:gL 1.6s ease-in-out infinite; } @keyframes gL{ 25%{ transform:translateX(38px);} 75%{ transform:translateX(-38px);} } .g-arriba{ animation:gA 1.5s ease-out infinite; } @keyframes gA{ 35%,70%{ transform:translateY(-44px);} } .g-arriba2{ animation:gB 1.7s ease-out infinite; } @keyframes gB{ 18%{ transform:translateY(-44px);} 36%{ transform:none;} 54%,75%{ transform:translateY(-44px);} }
+  .g-toca{ animation:gT .9s infinite; } @keyframes gT{ 50%{ transform:scale(.68);} } .g-doble{ animation:gW 1.5s infinite; } @keyframes gW{ 0%,24%,48%,100%{ transform:none;} 12%,36%{ transform:scale(.62);} } .g-manten{ animation:gM 2s infinite; } @keyframes gM{ 20%,80%{ transform:scale(.68); box-shadow:0 0 0 12px rgba(159,230,168,.4);} } .g-desliza{ animation:gD 1.5s ease-in infinite; } @keyframes gD{ 0%{ transform:translateX(-60px); opacity:0;} 20%{ opacity:1;} 80%,100%{ transform:translate(90px,-30px); opacity:0;} }
+  .comoG{ display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px 16px; width:min(780px,94%); text-align:left; } .comoG div{ display:flex; align-items:center; gap:12px; color:#e6e1cf; font-size:14px; line-height:1.3; } .comoG img{ width:58px; height:58px; flex:none; object-fit:contain; } .comoG b{ display:block; color:#ffe58a; font-size:15px; } .comoB{ display:flex; gap:14px; }
+  #mapList { width:min(780px,94%); display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .etapa { min-height:74px; padding:10px 12px; font:600 15px/1.25 Georgia,serif; color:#f3ead0; background:rgba(16,28,26,.72); border:1px solid rgba(226,214,178,.42); border-radius:22px 16px 24px 14px; cursor:pointer; }
+  .etapa:nth-child(even) { border-radius:15px 24px 16px 22px; } .etapa:active { background:rgba(60,92,60,.85); } .etapa span { display:block; margin-top:4px; letter-spacing:3px; font-size:14px; }
   .statsBtn { margin-top:12px; background:#5a4a24; border-color:#b8993f; }
   .menu { display:flex; flex-direction:column; align-items:stretch; width:min(280px,80%); }
   .menu .btn { margin-top:10px; }
@@ -142,8 +158,8 @@
 <script src="datos2.js?v=a63c0785"></script>
 <script src="datos3.js?v=93fe602d"></script>
 <script src="datos4.js?v=08e43f45"></script>
-<script src="datos5.js?v=bfe0a3d5"></script>
-<script src="datos6.js?v=74d33ac8"></script>
-<script src="juego.js?v=9e26eba0"></script>
+<script src="datos5.js?v=2d8c8ee8"></script>
+<script src="datos6.js?v=826a1e1a"></script>
+<script src="juego.js?v=51a78cbc"></script>
 </body>
 </html>
